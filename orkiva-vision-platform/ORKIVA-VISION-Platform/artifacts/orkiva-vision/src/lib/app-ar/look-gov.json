@@ -116,5 +116,15 @@
   "Find a city or an area": "ابحث عن مدينة أو منطقة",
   "Cities found: {n}": "المدن التي وُجدت: {n}",
   "No cities yet": "لا مدن بعد",
-  "Screens can be listed here once a city is added.": "يمكن إدراج الشاشات هنا بعد إضافة مدينة."
+  "Screens can be listed here once a city is added.": "يمكن إدراج الشاشات هنا بعد إضافة مدينة.",
+  "Find an ad, a screen or a person": "ابحث عن إعلان أو شاشة أو شخص",
+  "Found: {n}": "وُجد: {n}",
+  "Nothing found": "لا نتائج",
+  "Nothing has happened yet": "لم يحدث شيء بعد",
+  "Bookings, approvals, permits and payments show here as they happen.": "تظهر الحجوزات والموافقات والتصاريح والمدفوعات هنا عند حدوثها.",
+  "What to show": "ماذا تريد أن ترى",
+  "Email is off": "البريد متوقف",
+  "Add the settings on your server": "أضف الإعدادات على خادمك",
+  "Try fewer letters, or another status.": "جرّب حروفًا أقل أو حالة أخرى.",
+  "Sign-in": "تسجيل الدخول"
 }

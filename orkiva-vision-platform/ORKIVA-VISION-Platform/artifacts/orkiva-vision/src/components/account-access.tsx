@@ -1,19 +1,23 @@
-import { useEffect, useId, useState, type FormEvent } from 'react';
-import { Search } from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
+import { Trash2 } from 'lucide-react';
 import { listAccounts, listDeletionRequests, runDeletionRequest, setAccountSuspended, setOrganizationSuspended, type AccountRow, type AccountStatus, type DeletionRequestRow } from '@/lib/account-client';
 import { fmtDate } from '@/lib/dates';
 import { useWorkspace } from '@/lib/workspace-context';
-import { button, field, label, Loading, primary, Problem, quiet, Section, useLoad } from '@/components/app-ui';
+import { button, danger, field, label, Loading, primary, Problem, quiet, Section, Segmented, useLoad } from '@/components/app-ui';
 import { ConfirmStep } from '@/components/confirm-step';
 import { roleName } from '@/components/portal-shell';
-import { RowMenu, type RowMenuItem } from '@/components/row-menu';
+import { Detail, Details } from '@/components/detail-lines';
+import { Empty, Row, Rows, SearchBox, Sheet, Tile } from '@/components/rows';
+import { THINGS } from '@/lib/kinds';
+import { useSettled } from '@/lib/use-settled';
 import { siteLang, t, tf } from '@/lib/site-lang';
 
 /**
  * People, for an ORKIVA Super Admin: every account, searchable, with its status. Suspending signs the
  * person out everywhere at once; they can't sign in again (password, link, code, Microsoft or UAE PASS)
  * until a Super Admin reactivates the account. A whole company can be suspended the same way. The server
- * checks the role on every request; this panel only shows for a Super Admin.
+ * checks the role on every request; this panel only shows for a Super Admin. Each person is one row, and opens
+ * with their companies and what can be done.
  */
 const STATUS_WORDS: Record<AccountStatus, string> = { active: 'Active', invited: 'Invited', suspended: 'Suspended' };
 const STATUS_TONE: Record<AccountStatus, string> = {
@@ -22,6 +26,7 @@ const STATUS_TONE: Record<AccountStatus, string> = {
   suspended: 'bg-destructive/10 text-destructive',
 };
 type Company = AccountRow['organizations'][number];
+type Action = { id: string; text: string; danger?: boolean; onPick: () => void; testId: string };
 type Asking = { row: AccountRow; suspend: boolean; company?: Company };
 /** The companies someone belongs to. Every account also has a place of its own in the app, which isn't one. */
 const companiesOf = (row: AccountRow) => row.organizations.filter((o) => o.portal !== 'workspace-admin');
@@ -31,7 +36,10 @@ export function AccountsPanel({ round = 0 }: { /** Goes up when someone is invit
   const { session } = useWorkspace();
   const allowed = session?.role === 'Super Admin';
   const [search, setSearch] = useState('');
+  const q = useSettled(search);
   const [query, setQuery] = useState({ q: '', status: '' as AccountStatus | '', page: 1 });
+  const [openId, setOpenId] = useState<string | null>(null);
+  useEffect(() => { setQuery((current) => (current.q === q ? current : { ...current, q, page: 1 })); }, [q]);
   const list = useLoad(() => (allowed ? listAccounts(query) : Promise.resolve(null)), [allowed, query.q, query.status, query.page, round]);
   const [asking, setAsking] = useState<Asking | null>(null);
   const [busy, setBusy] = useState(false);
@@ -42,7 +50,6 @@ export function AccountsPanel({ round = 0 }: { /** Goes up when someone is invit
   useEffect(() => { setAsking(null); }, [query]);
   if (!allowed) return null;
 
-  const find = (event: FormEvent) => { event.preventDefault(); setMessage(''); setQuery((current) => ({ ...current, q: search, page: 1 })); };
   const start = (next: Asking) => { setProblem(''); setMessage(''); setAsking(next); };
   const decide = async (reason: string) => {
     if (!asking) return;
@@ -60,12 +67,12 @@ export function AccountsPanel({ round = 0 }: { /** Goes up when someone is invit
       await list.refresh();
     } catch (error) { setProblem(error instanceof Error ? error.message : t('That could not be completed.')); } finally { setBusy(false); }
   };
-  const menuFor = (row: AccountRow): RowMenuItem[] => [
+  const actionsFor = (row: AccountRow): Action[] => [
     row.status === 'suspended'
       ? { id: 'reactivate', text: t('Reactivate'), onPick: () => start({ row, suspend: false }), testId: `button-reactivate-${row.id}` }
       : { id: 'suspend', text: t('Suspend'), danger: true, onPick: () => start({ row, suspend: true }), testId: `button-suspend-${row.id}` },
     // ORKIVA's own companies and the admin's own are never offered.
-    ...(companies ? companiesOf(row).filter((o) => o.id !== session?.organizationId && !o.id.startsWith('org-orkiva')) : []).map((company, _, all): RowMenuItem => {
+    ...(companies ? companiesOf(row).filter((o) => o.id !== session?.organizationId && !o.id.startsWith('org-orkiva')) : []).map((company, _, all): Action => {
       const off = companySuspended(row, company);
       const text = all.length > 1 ? tf(off ? 'Reactivate all of {name}' : 'Suspend all of {name}', { name: company.name }) : off ? t('Reactivate the whole company') : t('Suspend the whole company');
       return { id: company.id, text, danger: !off, onPick: () => start({ row, suspend: !off, company }), testId: `button-company-${row.id}` };
@@ -74,48 +81,33 @@ export function AccountsPanel({ round = 0 }: { /** Goes up when someone is invit
   const data = list.data;
   const arabic = siteLang() === 'ar';
 
-  return <section className="space-y-3" aria-label={t('People')} data-testid="accounts-panel">
-    <form className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_180px_auto]" role="search" onSubmit={find}>
-      <div className="relative min-w-0">
-        <Search size={15} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden />
-        <input className={`${field} ps-9`} type="search" value={search} onChange={(e) => setSearch(e.target.value)} aria-label={t('Search')} placeholder={t('Name, email or company')} data-testid="input-accounts-search" />
-      </div>
-      <select className={field} aria-label={t('Status')} value={query.status} data-testid="select-accounts-status" onChange={(e) => { setMessage(''); setQuery((current) => ({ ...current, status: e.target.value as AccountStatus | '', page: 1 })); }}>
-        <option value="">{t('Any status')}</option>
-        <option value="active">{t('Active')}</option>
-        <option value="invited">{t('Invited')}</option>
-        <option value="suspended">{t('Suspended')}</option>
-      </select>
-      <button className={quiet} type="submit">{t('Search')}</button>
-    </form>
+  const opened = openId ? data?.accounts.find((row) => row.id === openId) : undefined;
+  const companyOff = (row: AccountRow) => { const at = companiesOf(row); return row.status !== 'suspended' && at.length > 0 && at.every((company) => companySuspended(row, company)); };
+  const stateOf = (row: AccountRow) => <span className={`rounded-full px-2 py-0.5 text-[13px] font-medium ${companyOff(row) ? STATUS_TONE.suspended : STATUS_TONE[row.status]}`} data-testid={`account-status-${row.id}`}>{companyOff(row) ? t('Company suspended') : t(STATUS_WORDS[row.status])}</span>;
+  const said = message && <p role="status" className="rounded-lg bg-emerald-500/10 px-3 py-2.5 text-[15px] font-medium text-emerald-800 dark:text-emerald-300">{message}</p>;
+
+  return <section className="space-y-4" aria-label={t('People')} data-testid="accounts-panel">
+    <SearchBox label={t('Name, email or company')} value={search} onChange={(next) => { setMessage(''); setSearch(next); }} found={data && query.q === search.trim() ? tf('Found: {n}', { n: data.total }) : t('Looking…')} testId="input-accounts-search" />
+    <Segmented<AccountStatus | ''> name={t('Status')} value={query.status} options={[['', t('All')], ['active', t('Active')], ['invited', t('Invited')], ['suspended', t('Suspended')]] as const} onChange={(status) => { setMessage(''); setQuery((current) => ({ ...current, status, page: 1 })); }} testId="select-accounts-status" wide />
     <Problem text={t(list.error)} onRetry={list.refresh} />
-    <Problem text={t(problem)} />
-    {message && <p role="status" className="text-[14px] text-emerald-600 dark:text-emerald-400">{message}</p>}
-    {!data ? (list.error ? null : <Loading />) : data.accounts.length === 0 ? <p className="text-[14px] text-muted-foreground">{t('No accounts match.')}</p>
-      : <ul className="divide-y divide-border rounded-xl border border-card-border bg-card" data-testid="accounts-list">{data.accounts.map((row) => {
-        const own = row.id === session?.sub;
-        const open = asking?.row.id === row.id ? asking : null;
-        const at = companiesOf(row);
-        const companyOff = row.status !== 'suspended' && at.length > 0 && at.every((company) => companySuspended(row, company));
-        return <li key={row.id} className="px-4 py-3 text-[14px] sm:px-5" data-testid={`account-${row.id}`}>
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <b className="break-words font-semibold">{row.name}</b>
-                <span className={`rounded-full px-2 py-0.5 text-[12px] font-medium ${companyOff ? STATUS_TONE.suspended : STATUS_TONE[row.status]}`} data-testid={`account-status-${row.id}`}>{companyOff ? t('Company suspended') : t(STATUS_WORDS[row.status])}</span>
-                {own && <span className="text-[13px] text-muted-foreground">{t('You')}</span>}
-              </div>
-              <div dir="ltr" className="break-all text-[13px] text-muted-foreground rtl:text-end">{row.email}</div>
-              <div className="break-words text-[13px] text-muted-foreground">
-                {at.map((o) => `${o.name} · ${roleName(o.role, arabic)}`).join(arabic ? '، ' : ', ') || row.organizations[0]?.name}{row.authenticatorApp ? ` · ${t('Authenticator app')}` : ''}
-              </div>
-            </div>
-            {!own && <RowMenu label={tf('Actions for {name}', { name: row.name })} items={menuFor(row)} testId={`account-menu-${row.id}`} />}
-          </div>
-          {open && <Decide key={`${open.company?.id ?? 'person'}-${open.suspend}`} asking={open} busy={busy} onYes={decide} onNo={() => { setAsking(null); document.querySelector<HTMLElement>(`[data-testid="account-menu-${CSS.escape(row.id)}"]`)?.focus(); }} />}
-        </li>;
-      })}</ul>}
-    {data && data.pages > 1 && <nav className="flex items-center justify-between gap-2 text-[14px]" aria-label={t('Pages')}>
+    {!opened && <><Problem text={t(problem)} />{said}</>}
+    {!data ? (list.error ? null : <Loading />) : data.accounts.length === 0 ? <Empty kind={THINGS.person} title={t('No accounts match.')} line={t('Try fewer letters, or another status.')} />
+      : <Rows testId="accounts-list" label={t('People')}>{data.accounts.map((row) => <Row key={row.id} testId={`account-${row.id}`} opens="dialog" onClick={() => { setProblem(''); setMessage(''); setAsking(null); setOpenId(row.id); }} lead={<Tile kind={THINGS.person} />}
+        title={<>{row.name}{row.id === session?.sub && <span className="font-normal text-muted-foreground"> ({t('You')})</span>}</>} line={companiesOf(row).map((o) => `${o.name} · ${roleName(o.role, arabic)}`).join(arabic ? '، ' : ', ') || row.organizations[0]?.name}
+        end={row.status === 'active' && !companyOff(row) ? undefined : stateOf(row)} />)}</Rows>}
+    {opened && <Sheet title={opened.name} onClose={() => { setOpenId(null); setAsking(null); }} testId="account-sheet">
+      <Details>
+        <Detail name={t('Email')}><bdi dir="ltr">{opened.email}</bdi></Detail>
+        <Detail name={t('Status')}>{stateOf(opened)}</Detail>
+        {(companiesOf(opened).length ? companiesOf(opened) : opened.organizations.slice(0, 1)).map((o) => <Detail key={o.id} name={t('Company')}>{o.name}<span className="block text-[15px] text-muted-foreground">{roleName(o.role, arabic)}</span></Detail>)}
+        {opened.authenticatorApp && <Detail name={t('Sign-in')}>{t('Authenticator app')}</Detail>}
+      </Details>
+      <Problem text={t(problem)} />
+      {said}
+      {opened.id !== session?.sub && (asking?.row.id === opened.id ? <Decide key={`${asking.company?.id ?? 'person'}-${asking.suspend}`} asking={asking} busy={busy} onYes={decide} onNo={() => setAsking(null)} />
+        : <div className="space-y-2">{actionsFor(opened).map((action) => <button key={action.id} type="button" className={`${action.danger ? danger : quiet} w-full`} onClick={action.onPick} data-testid={action.testId}>{action.text}</button>)}</div>)}
+    </Sheet>}
+    {data && data.pages > 1 && <nav className="flex items-center justify-between gap-2 text-[15px]" aria-label={t('Pages')}>
       <button type="button" className={quiet} disabled={query.page <= 1} onClick={() => setQuery((current) => ({ ...current, page: current.page - 1 }))}>{t('Previous')}</button>
       <span className="text-muted-foreground">{tf('Page {page} of {pages}', { page: data.page, pages: data.pages })}</span>
       <button type="button" className={quiet} disabled={query.page >= data.pages} onClick={() => setQuery((current) => ({ ...current, page: current.page + 1 }))}>{t('Next')}</button>
@@ -131,7 +123,7 @@ function Decide({ asking, busy, onYes, onNo }: { asking: Asking; busy: boolean; 
   const question = company
     ? (suspend ? tf("Suspend {name}? Everyone in it is signed out at once and can't sign in until you reactivate it.", { name: company.name }) : tf('Reactivate {name}? Its people can sign in again straight away.', { name: company.name }))
     : (suspend ? tf('Suspend {name}? They will be signed out everywhere at once and can\'t sign in until you reactivate the account.', { name: row.name }) : tf('Reactivate {name}? They can sign in again straight away.', { name: row.name }));
-  return <form role="alertdialog" aria-labelledby={uid} className={`mt-3 space-y-3 rounded-lg p-4 ${suspend ? 'bg-destructive/10' : 'bg-muted/50'}`} data-testid="account-confirm" onSubmit={(event) => { event.preventDefault(); void onYes(reason.trim()); }}>
+  return <form role="alertdialog" aria-labelledby={uid} className={`space-y-3 rounded-xl p-4 text-[16px] leading-6 ${suspend ? 'bg-destructive/10' : 'bg-muted/50'}`} data-testid="account-confirm" onSubmit={(event) => { event.preventDefault(); void onYes(reason.trim()); }}>
     <p id={uid}>{question}</p>
     {company && <label className="block"><span className={label}>{suspend ? t('Reason') : t('Reason (optional)')}</span><input autoFocus className={field} required={suspend} minLength={suspend ? 5 : undefined} maxLength={300} value={reason} onChange={(event) => setReason(event.target.value)} data-testid="input-suspend-reason" /></label>}
     <div className="flex flex-wrap gap-2">
@@ -168,18 +160,10 @@ export function DeletionRequestsPanel() {
   return <Section title={t('Deletion requests')} hint={requests?.length ? t('Each one runs by itself on its due date.') : undefined} testId="deletion-requests-panel">
     <Problem text={t(list.error)} onRetry={list.refresh} />
     <Problem text={t(problem)} />
-    {message && <p role="status" className="text-[14px] text-emerald-600 dark:text-emerald-400">{message}</p>}
-    {!requests ? (list.error ? null : <Loading />) : requests.length === 0 ? <p className="text-[14px] text-muted-foreground">{t('No deletion requests.')}</p>
-      : <ul className="divide-y divide-border rounded-xl border border-card-border bg-card" data-testid="deletion-requests-list">
-        {requests.map((row) => <li key={row.accountId} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-[14px] sm:px-5">
-          <div className="min-w-0">
-            <div dir="ltr" className="break-all font-medium rtl:text-end">{row.accountId}</div>
-            <div className="text-[13px] text-muted-foreground">
-              {tf('Asked on {date}', { date: fmtDate(row.requestedAt) })} · {row.completedAt ? tf('Deleted on {date}', { date: fmtDate(row.completedAt) }) : tf('Runs on {date}', { date: fmtDate(row.dueAt) })} · {t(REQUEST_WORDS[row.status])}
-            </div>
-          </div>
-          {!row.completedAt && row.accountId !== session?.sub && <ConfirmStep tone="danger" label={t('Run now')} busy={busy} question={t("Delete this account and its personal data now? It can't be undone. Invoices and approval records stay under a reference number.")} yes={t('Delete now')} onYes={() => run(row.accountId)} testId={`deletion-run-${row.accountId}`} />}
-        </li>)}
-      </ul>}
+    {message && <p role="status" className="rounded-lg bg-emerald-500/10 px-3 py-2.5 text-[15px] font-medium text-emerald-800 dark:text-emerald-300">{message}</p>}
+    {!requests ? (list.error ? null : <Loading />) : requests.length === 0 ? <p className="text-[16px] text-muted-foreground">{t('No deletion requests.')}</p>
+      : <Rows testId="deletion-requests-list" label={t('Deletion requests')}>{requests.map((row) => <Row key={row.accountId} lead={<Tile kind={{ icon: Trash2, color: row.completedAt ? '#475569' : '#b91c1c' }} />} title={<bdi dir="ltr" className="break-all">{row.accountId}</bdi>}
+        line={`${tf('Asked on {date}', { date: fmtDate(row.requestedAt) })} · ${row.completedAt ? tf('Deleted on {date}', { date: fmtDate(row.completedAt) }) : tf('Runs on {date}', { date: fmtDate(row.dueAt) })} · ${t(REQUEST_WORDS[row.status])}`}
+        below={!row.completedAt && row.accountId !== session?.sub && <ConfirmStep tone="danger" label={t('Run now')} busy={busy} question={t("Delete this account and its personal data now? It can't be undone. Invoices and approval records stay under a reference number.")} yes={t('Delete now')} onYes={() => run(row.accountId)} testId={`deletion-run-${row.accountId}`} />} />)}</Rows>}
   </Section>;
 }

@@ -17,7 +17,7 @@ export function helpHref(topic: TicketCategory, ref?: string, from?: string): st
 }
 
 export function GetHelpLink({ topic, refId, label = 'Get help', className }: { topic: TicketCategory; refId?: string; label?: string; className?: string }) {
-  return <Link href={helpHref(topic, refId)} className={className ?? 'inline-flex items-center gap-1.5 text-[13px] font-semibold text-primary hover:underline'} data-testid={`get-help-${topic}`}>
+  return <Link href={helpHref(topic, refId)} className={className ?? 'inline-flex items-center gap-1.5 text-[14px] font-semibold text-accent hover:underline'} data-testid={`get-help-${topic}`}>
     <LifeBuoy size={14} aria-hidden /> {t(label)}
   </Link>;
 }

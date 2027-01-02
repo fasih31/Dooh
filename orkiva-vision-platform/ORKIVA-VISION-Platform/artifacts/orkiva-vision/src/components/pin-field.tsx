@@ -31,14 +31,14 @@ export function PinField({ value, onChange, needed, testId }: { value: Pin | nul
   };
   return <div data-testid={testId}>
     <label className={label} htmlFor={`${uid}-pin`}>{needed ? t('Where it is on the map') : t('Where it is on the map (optional)')}</label>
-    {value ? <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 text-[14px]">
+    {value ? <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 text-[15px]">
       <span className="inline-flex items-center gap-2"><MapPin size={15} className="text-emerald-600" aria-hidden /> {t('Pin set:')} <a href={`https://www.google.com/maps/search/?api=1&query=${value.latitude},${value.longitude}`} target="_blank" rel="noopener noreferrer" dir="ltr" className="font-medium text-primary underline-offset-2 hover:underline" title={t('Check it on Google Maps')}>{value.latitude}, {value.longitude}</a></span>
       <button type="button" className="inline-flex min-h-[44px] items-center gap-1 text-muted-foreground hover:text-foreground" onClick={() => onChange(null)} aria-label={t('Clear the pin')}><X size={14} /> {t('Change')}</button>
     </div> : <div className="flex flex-col gap-2 sm:flex-row">
       <input id={`${uid}-pin`} className={field} dir="auto" value={text} placeholder={t('Paste a Google Maps link or coordinates')} onChange={(e) => take(e.target.value)} data-testid={`${testId}-input`} />
       <button type="button" className={`${quiet} shrink-0`} disabled={busy} onClick={here} data-testid={`${testId}-here`}><LocateFixed size={15} /> {busy ? t('Finding you…') : t('Use my location')}</button>
     </div>}
-    {!value && <p className="mt-1 text-[13px] text-muted-foreground">{t('Use my location works when you are standing at the screen.')}</p>}
-    {problem && <p role="alert" className="mt-1 text-[14px] text-destructive">{problem}</p>}
+    {!value && <p className="mt-1 text-[14px] text-muted-foreground">{t('Use my location works when you are standing at the screen.')}</p>}
+    {problem && <p role="alert" className="mt-1 text-[15px] text-destructive">{problem}</p>}
   </div>;
 }
