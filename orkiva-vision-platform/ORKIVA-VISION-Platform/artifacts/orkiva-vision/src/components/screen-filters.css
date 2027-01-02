@@ -1,6 +1,6 @@
 /* Screen filters, results and the list beside the map: one look for the Screen map, Book screens and the public marketplace.
    Colours come from the app's theme, or the public site's when it sits inside .pg-site. */
-.sf, .sf-layer, .sf-panel, .sfl, .sfc {
+.sf, .sf-layer, .sf-panel, .sfl, .sfc, .sf-vars {
   --sf-page: hsl(var(--background));
   --sf-surface: hsl(var(--card));
   --sf-ink: hsl(var(--foreground));
@@ -340,6 +340,16 @@ html.dark body > .sfl-float, .pg-site.is-dark > .sfl-float { background: #f2f1ee
   .sfc { grid-template-columns: 168px minmax(0, 1fr); gap: 16px; padding: 12px; }
   .sfc-media { width: 168px; min-height: 120px; }
 }
+
+/* The bookmark at the card's far corner; the name keeps clear of it. */
+.sfc-save {
+  position: absolute; top: 4px; inset-inline-end: 4px; z-index: 2; display: inline-grid; width: 44px; height: 44px; place-items: center; padding: 0; border: 0; border-radius: 999px;
+  background: transparent; color: var(--sf-muted); cursor: pointer;
+}
+.sfc-save:hover { background: var(--sf-soft); color: var(--sf-ink); }
+.sfc-save[aria-pressed="true"] { color: var(--sf-pick); }
+.sfc-save:focus-visible { outline: 2px solid var(--sf-ring); outline-offset: -2px; }
+.sfc:has(> .sfc-save) .sfc-name { padding-inline-end: 36px; }
 
 /* Map pins. */
 .sfm-pin { display: grid; width: 46px; height: 46px; place-items: center; padding: 0; border: 0; background: transparent; cursor: pointer; }

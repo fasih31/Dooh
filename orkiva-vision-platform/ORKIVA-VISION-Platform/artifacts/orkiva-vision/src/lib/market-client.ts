@@ -44,7 +44,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     throw new Error("Couldn't reach ORKIVA. Check your connection and try again.");
   }
   const body = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(friendlyError(response.status, body?.error));
+  if (!response.ok) throw Object.assign(new Error(friendlyError(response.status, body?.error)), { code: body?.code as string | undefined, body });
   rememberPlacesIn(body);
   return body as T;
 }
@@ -131,7 +131,7 @@ export type AudienceFields = { dailyViews: number; audienceSource: AudienceSourc
 export type PlaceArabic = { nameAr?: string | null; areaAr?: string | null; venueAr?: string | null };
 /** What the owner typed themselves, so the edit form shows only their own words. */
 export type OwnArabic = { nameAr: string | null; areaAr: string | null; venueAr: string | null };
-export type BookableScreen = PlaceArabic & { /** A made-up screen that shows how booking works. */ sample?: boolean; id: string; name: string; area: string; venue: string; owner: string; dailyAed: number; slots: number; country?: Country; currency?: string; details: ScreenDetails; photos?: string[]; videoUrl?: string | null } & AudienceFields;
+export type BookableScreen = PlaceArabic & { /** A made-up screen that shows how booking works. */ sample?: boolean; /** Map position, for the map view while booking. */ latitude?: number; longitude?: number; id: string; name: string; area: string; venue: string; owner: string; dailyAed: number; slots: number; country?: Country; currency?: string; details: ScreenDetails; photos?: string[]; videoUrl?: string | null } & AudienceFields;
 export const audienceWords: Record<AudienceSource, string> = { counter: 'from a people counter the owner fitted', owner: "owner's figure", estimate: 'ORKIVA estimate from the type of venue' };
 export const views = (value: number) => value.toLocaleString('en-US');
 /** One short line about where a screen is and what it is, leaving out what the owner hasn't filled in. */
@@ -176,7 +176,8 @@ export const bookableScreens = () => request<{ screens: BookableScreen[] }>('/ap
 export const listSubmissions = (status?: string) => request<{ submissions: Array<Stored<Submission>> }>(`/api/market/submissions${status ? `?status=${status}` : ''}`);
 export type AudiencePackage = { id: string; name: string; description: string; hours: { start: string; end: string } | null; screens: string[]; areas: string[]; dailyViews: number; dailyAed: number };
 export const audiencePackages = () => request<{ packages: AudiencePackage[] }>('/api/market/packages').then((r) => r.packages);
-export const sendAd = (input: { title: string; copy: string; dataUrl?: string; fixes?: string; fixNote?: string; screens: string[]; validFrom: string; validTo: string; dailyHours?: { start: string; end: string }; moment?: { action: 'show' | 'pause' | 'boost'; text: string; conditions?: SavedMoment['conditions'] }; adPermit?: string; targetAge?: TargetAge; liveLine?: { template: string; position: 'top' | 'bottom' }; landingUrl?: string; qrOnScreen?: boolean; versions?: Array<{ creativeId: string; screens: string[]; fit: 'fill' | 'crop' }> }) =>
+export const sendAd = (input: { title: string; copy: string; dataUrl?: string; fixes?: string; fixNote?: string; screens: string[]; validFrom: string; validTo: string; dailyHours?: { start: string; end: string }; moment?: { action: 'show' | 'pause' | 'boost'; text: string; conditions?: SavedMoment['conditions'] }; adPermit?: string; targetAge?: TargetAge; liveLine?: { template: string; position: 'top' | 'bottom' }; landingUrl?: string; qrOnScreen?: boolean; versions?: Array<{ creativeId: string; screens: string[]; fit: 'fill' | 'crop' }>;
+  /** The total the brand saw when they pressed Send. The server answers 409 PRICE_CHANGED when it is no longer right. */ seenTotalAed?: number; currency?: string }) =>
   post<Stored<Submission>>('/api/market/submissions', input);
 /** Uploads one resized version of a picture ad, before the ad is sent. */
 export const uploadAdVersion = (input: { title: string; dataUrl: string }) => post<{ id: string; sha256: string; width: number | null; height: number | null }>('/api/market/ad-versions', input);
@@ -234,6 +235,8 @@ export type AdResult = {
   /** Energy and CO2 for the seconds the ad played, estimated from each screen's power and its country's grid. */
   carbon?: { kWh: number; kgCo2e: number; gramsPerThousandViews: number | null } | null;
   posters?: { boards: number; up: number; daysOnDisplay: number } | null;
+  /** Plays on each day of the period, when the server sends them. */
+  daily?: Array<{ date: string; plays: number }>;
   topScreens: Array<PlaceArabic & { screenId: string; name: string; area: string; plays: number; hours: number; views: number }>;
 };
 export type BrandResults = Written & { period: { from: string; to: string; days: number }; totals: { ads: number; running: number; plays: number; views: number; hours: number }; ads: AdResult[] };
@@ -597,6 +600,9 @@ export const requestStudy = (input: { submissionId: string; places: string; note
 export const updateStudy = (id: string, input: { status: 'requested' | 'running' | 'done' | 'declined'; summary?: string; visitsExposed?: number | null; visitsControl?: number | null; provider?: string }) =>
   put<{ study: Stored<Study> }>(`/api/market/studies/${encodeURIComponent(id)}`, input).then((r) => r.study);
 
+export type ExposureLog = { submissionId: string; truncated: boolean; rows: Array<{ screenId: string; hourStartUae: string; plays: number }> };
+/** Where and when an ad played, per screen and hour. */
+export const exposureLog = (submissionId: string) => request<ExposureLog>(`/api/market/submissions/${encodeURIComponent(submissionId)}/exposure`);
 /** Downloads the ad's exposure log as a CSV file: when and where it played, per screen and hour, with no personal data. */
 export async function downloadExposure(submissionId: string) {
   let response: Response;
