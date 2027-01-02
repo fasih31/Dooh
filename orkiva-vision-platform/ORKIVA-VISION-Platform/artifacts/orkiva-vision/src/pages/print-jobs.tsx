@@ -4,7 +4,7 @@ import {
   advanceInstall, artworkUrl, installStepWords, linkResults, linkResultsCsvUrl, listInstalls, proofPhotoUrl, qrSvgUrl, saveBlob, views,
   type InstallRow, type InstallStatus,
 } from '@/lib/market-client';
-import { card, field, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/components/app-ui';
+import { card, field, Loading, Page, primary, Problem, quiet, Section, Stat, useLoad } from '@/components/app-ui';
 import { useWorkspace } from '@/lib/workspace-context';
 import { spaceOf } from '@/lib/market-client';
 import { t, tf } from '@/lib/site-lang';
@@ -53,7 +53,7 @@ function ProofPhoto({ photoId, alt }: { photoId: string; alt: string }) {
     proofPhotoUrl(photoId).then((u) => { made = u; setUrl(u); }).catch(() => setUrl(''));
     return () => { if (made) URL.revokeObjectURL(made); };
   }, [photoId]);
-  return url ? <a href={url} target="_blank" rel="noopener"><img src={url} alt={alt} className="h-28 w-40 rounded-lg border border-border object-cover" /></a>
+  return url ? <a href={url} target="_blank" rel="noopener"><img src={url} alt={alt} className="h-28 w-40 rounded-lg object-cover" /></a>
     : <div className="flex h-28 w-40 items-center justify-center rounded-lg border border-dashed border-border text-[13px] text-muted-foreground">{t('Photo')}</div>;
 }
 
@@ -92,12 +92,12 @@ function JobCard({ job, owner, onChanged }: { job: InstallRow; owner: boolean; o
   };
   const paid = job.status !== 'awaiting_payment' && job.status !== 'cancelled' && !job.pulled;
 
-  return <div className={card} data-testid={`job-${job.id}`}>
+  return <li className="p-4 sm:px-5" data-testid={`job-${job.id}`}>
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div className="min-w-0">
-        <b className="text-[15px]">{job.data.title}</b>
-        <div className="text-[14px] text-muted-foreground">{placeLine([job.data.screenName, job.data.screenNameAr], [job.data.area, job.data.areaAr])} · {tf('for {name}', { name: owner ? job.data.brandName : job.data.ownerName })}</div>
-        <div className="text-[14px] text-muted-foreground">{tf('On display {from} to {to}', { from: day(job.data.from), to: day(job.data.to) })}{job.status === 'to_print' || job.status === 'printed' ? ` · ${tf('put up by {date}', { date: day(job.data.from) })}` : ''}</div>
+        <h2 className="break-words text-[14px] font-semibold">{job.data.title}</h2>
+        <div className="text-[13px] text-muted-foreground">{placeLine([job.data.screenName, job.data.screenNameAr], [job.data.area, job.data.areaAr])} · {tf('for {name}', { name: owner ? job.data.brandName : job.data.ownerName })}</div>
+        <div className="text-[13px] text-muted-foreground">{tf('On display {from} to {to}', { from: day(job.data.from), to: day(job.data.to) })}{job.status === 'to_print' || job.status === 'printed' ? ` · ${tf('put up by {date}', { date: day(job.data.from) })}` : ''}</div>
       </div>
       <div className="flex flex-col items-end gap-1"><InstallBadge status={job.status} />{job.data.late && <span className="text-[13px] font-medium text-amber-600">{t('Went up late')}</span>}{job.daysOnDisplay > 0 && <span className="text-[13px] text-muted-foreground">{tf('{n} days on display', { n: job.daysOnDisplay })}</span>}</div>
     </div>
@@ -106,10 +106,9 @@ function JobCard({ job, owner, onChanged }: { job: InstallRow; owner: boolean; o
       {job.data.link && <button type="button" className={quiet} onClick={() => void download(() => qrSvgUrl(job.data.link!.code), `qr-${job.data.link!.code}.svg`)}><QrCode size={15} aria-hidden /> {t('QR code to add')}</button>}
     </div>}
     {owner && job.status === 'awaiting_payment' && <p className="mt-3 text-[14px] text-muted-foreground">{t("The brand hasn't paid yet. The artwork opens here once they do, and we'll email you.")}</p>}
-    {owner && job.data.link && paid && <p className="mt-2 text-[13px] text-muted-foreground">{t('Print the QR code on the poster where people can scan it. Scans are counted for this board only.')}</p>}
-    {job.pulled && job.status !== 'down' && job.status !== 'cancelled' && <p className="mt-3 text-[14px] font-medium text-red-600">{job.status === 'up' ? t('The approval for this ad was withdrawn. Take the poster down now and add a photo.') : t("The approval for this ad was withdrawn. Don't print it or put it up.")}</p>}
+    {job.pulled && job.status !== 'down' && job.status !== 'cancelled' && <p className="mt-3 text-[14px] font-medium text-destructive">{job.status === 'up' ? t('The approval for this ad was withdrawn. Take the poster down now and add a photo.') : t("The approval for this ad was withdrawn. Don't print it or put it up.")}</p>}
     <JobPhotos job={job} />
-    {owner && next && <div className="mt-4 space-y-2 border-t border-border pt-4">
+    {owner && next && <div className="mt-3 space-y-2">
       {next !== 'printed' && <label className="flex min-h-[44px] items-center gap-2 text-[14px]"><input type="checkbox" className="h-5 w-5" checked={shareWhere} onChange={(e) => setShareWhere(e.target.checked)} /><MapPin size={14} aria-hidden /> {t("Add where I'm standing, so the brand sees it was taken at the board")}</label>}
       <input aria-label={t('Note for the brand (optional)')} className={field} maxLength={300} placeholder={t('Note for the brand (optional)')} value={note} onChange={(e) => setNote(e.target.value)} />
       {next === 'printed'
@@ -119,9 +118,9 @@ function JobCard({ job, owner, onChanged }: { job: InstallRow; owner: boolean; o
           <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void run(next, f); }} /></label>}
     </div>}
     {owner && job.status === 'up' && !job.canTakeDown && !job.pulled && <p className="mt-3 text-[13px] text-muted-foreground">{tf('Leave it up until {date}. You can add the take-down photo from the day before.', { date: day(job.data.to) })}</p>}
-    {warning && <p className="mt-2 text-[14px] font-medium text-amber-600">{warning}</p>}
+    {warning && <p role="status" className="mt-2 text-[14px] font-medium text-amber-600">{warning}</p>}
     <Problem text={problem} />
-  </div>;
+  </li>;
 }
 
 /** Owners: posters to print and put up. Team and government see every job they may. */
@@ -132,18 +131,20 @@ export function PrintJobsPage() {
   const jobs = data.data ?? [];
   const open = jobs.filter((j) => ((j.status === 'to_print' || j.status === 'printed') && !j.pulled) || (j.status === 'up' && j.canTakeDown));
   const rest = jobs.filter((j) => !open.includes(j)).sort((a, b) => b.data.from.localeCompare(a.data.from));
-  return <Page testId="print-jobs" title={t('Print jobs')} intro={t('Posters booked on your printed billboards. Print, put up, add a photo.')}>
+  return <Page testId="print-jobs" title={t('Print jobs')}>
     <Problem text={data.error} onRetry={data.refresh} />
     {!data.data ? (data.error ? null : <Loading />) : <>
-      <div className="grid grid-cols-2 gap-x-6 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <Stat name={t('To do now')} value={open.length} tone={open.length ? 'warn' : undefined} />
-        <Stat name={t('Up now')} value={jobs.filter((j) => j.status === 'up').length} tone="good" />
+        <Stat name={t('Up now')} value={jobs.filter((j) => j.status === 'up').length} />
         <Stat name={t('Waiting for payment')} value={jobs.filter((j) => j.status === 'awaiting_payment').length} />
         <Stat name={t('Finished')} value={jobs.filter((j) => j.status === 'down').length} />
       </div>
-      {jobs.length === 0 ? <div className={card}>{t('No print jobs yet. When a brand books one of your printed billboards and the ad is approved, the job appears here.')}</div> : <div className="space-y-3">
-        {[...open, ...rest].map((job) => <JobCard key={job.id} job={job} owner={owner} onChanged={() => void data.refresh()} />)}
-      </div>}
+      {jobs.length === 0 ? <p className="text-[14px] text-muted-foreground">{t('No print jobs yet. When a brand books one of your printed billboards and the ad is approved, the job appears here.')}</p> : <>
+        {([[t('To do now'), open], [t('The rest'), rest]] as const).filter(([, list]) => list.length > 0).map(([title, list]) => <Section key={title} title={title}>
+          <ul className="divide-y divide-border rounded-xl border border-card-border bg-card">{list.map((job) => <JobCard key={job.id} job={job} owner={owner} onChanged={() => void data.refresh()} />)}</ul>
+        </Section>)}
+      </>}
     </>}
   </Page>;
 }
@@ -152,14 +153,14 @@ export function PrintJobsPage() {
 export function PosterProgress({ submissionId }: { submissionId: string }) {
   const data = useLoad(() => listInstalls(submissionId), [submissionId]);
   if (!data.data?.length) return null;
-  return <section className={`${card} space-y-2`} data-testid={`posters-${submissionId}`}>
+  return <section className={card} data-testid={`posters-${submissionId}`}>
     <h2 className="text-[15px] font-semibold">{t('Printed billboards')}</h2>
-    {data.data.map((job) => <div key={job.id} className="rounded-lg border border-border p-3">
+    <div className="divide-y divide-border">{data.data.map((job) => <div key={job.id} className="py-3 last:pb-0">
       <div className="flex flex-wrap items-center justify-between gap-2 text-[14px]"><span>{placeLine([job.data.screenName, job.data.screenNameAr], [job.data.area, job.data.areaAr])}</span><InstallBadge status={job.status} /></div>
       {job.status === 'awaiting_payment' && <p className="mt-1 text-[13px] text-muted-foreground">{t('Pay the bill by its due date so the owner has time to print.')}</p>}
       {job.data.late && <p className="mt-1 text-[13px] text-amber-600">{t('The poster went up after the start date.')}</p>}
       <JobPhotos job={job} />
-    </div>)}
+    </div>)}</div>
   </section>;
 }
 
