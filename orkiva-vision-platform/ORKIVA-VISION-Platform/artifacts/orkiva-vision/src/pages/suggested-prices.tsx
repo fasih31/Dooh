@@ -137,7 +137,7 @@ export function PricingAiPage() {
           {screenId ? <div className="flex flex-wrap items-center gap-x-4 gap-y-2" data-testid="pricing-use">
             <Link href={`/listings?screen=${encodeURIComponent(screenId)}${byViews ? `&views-price=${fair}` : `&day-price=${perDay}`}`} className={primary} data-testid="button-use-price">{t('Use this price')}</Link>
             <span className="text-[13px] text-muted-foreground">{t('It changes only when you save it on the next page.')}</span>
-          </div> : <p className="text-[14px] text-muted-foreground">{t('Add the screen in My screens first, then come back to use this price.')} <Link href="/listings" className="inline-flex min-h-[44px] items-center font-medium text-primary hover:underline">{t('My screens')}</Link></p>}
+          </div> : <p className="text-[14px] text-muted-foreground">{t('Add the screen in Your screens first, then come back to use this price.')} <Link href="/listings" className="inline-flex min-h-[44px] items-center font-medium text-primary hover:underline">{t('My screens')}</Link></p>}
         </> : <>
           {listing && <Stat name={t('Your price now')} value={current} />}
           <p className="text-[14px]" data-testid="pricing-reason">{t('There are too few similar screens in this country to suggest a price yet.')}</p>

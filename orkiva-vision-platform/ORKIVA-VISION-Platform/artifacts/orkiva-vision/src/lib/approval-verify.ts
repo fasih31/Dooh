@@ -1,4 +1,4 @@
-import type { ApprovalClaims } from './governance-client';
+import type { ApprovalClaims, Manifest } from './governance-client';
 
 /**
  * Checks a regulator approval on the screen itself, with the browser's own
@@ -27,6 +27,39 @@ export async function canVerifyHere(): Promise<boolean> {
 
 export async function importSigningKey(x: string): Promise<CryptoKey> {
   return crypto.subtle.importKey('jwk', { kty: 'OKP', crv: 'Ed25519', x, ext: true }, { name: 'Ed25519' }, false, ['verify']);
+}
+
+/** The keys this screen trusts: the one in use when it was paired, or the one that key has since vouched for. `also`: earlier ones still on ORKIVA's list. */
+export type Pin = { kid: string; x: string; also?: Array<{ kid: string; x: string }> };
+
+/**
+ * What to trust from now on, given ORKIVA's current list of keys. A new key is taken only when one this screen already
+ * trusts has signed it; an earlier key stays only while ORKIVA still lists it. Null means the key changed with nothing
+ * to vouch for it, and the screen must stop.
+ */
+export async function nextPin(pin: Pin | null, manifest: Pick<Manifest, 'signingKey' | 'signingKeys'>): Promise<Pin | null> {
+  const now = manifest.signingKey;
+  if (!pin) return null;
+  const trusted = [{ kid: pin.kid, x: pin.x }, ...(pin.also ?? [])];
+  const listed = manifest.signingKeys ?? [];
+  const also = trusted.filter((key) => key.kid !== now.kid && listed.some((row) => row.kid === key.kid && row.x === key.x));
+  if (pin.kid === now.kid) return pin.x === now.x ? { kid: now.kid, x: now.x, ...(also.length ? { also } : {}) } : null;
+  const offered = listed.find((row) => row.kid === now.kid && row.x === now.x);
+  for (const { by, signature } of offered?.endorsements ?? []) {
+    const old = also.find((key) => key.kid === by);
+    if (!old) continue;
+    try {
+      const text = new TextEncoder().encode(`orkiva-signing-key:v1:${now.kid}:${now.x}`);
+      if (await crypto.subtle.verify({ name: 'Ed25519' }, await importSigningKey(old.x), b64urlToBytes(signature) as BufferSource, text)) return { kid: now.kid, x: now.x, also };
+    } catch { /* an unreadable signature vouches for nothing */ }
+  }
+  return null;
+}
+
+/** The first trusted key that fits, or null. */
+export async function withAnyKey<T>(keys: CryptoKey[], check: (key: CryptoKey) => Promise<T | null>): Promise<T | null> {
+  for (const key of keys) { const found = await check(key); if (found) return found; }
+  return null;
 }
 
 export async function verifyToken(token: string, key: CryptoKey): Promise<ApprovalClaims | null> {

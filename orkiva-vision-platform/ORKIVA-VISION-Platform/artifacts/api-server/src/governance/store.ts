@@ -135,7 +135,11 @@ export interface GovernanceStore {
   countActions(filter: { action: string; since: string; subject?: string; actorId?: string }): Promise<number>;
   /** Plays added up by screen, approval and outcome, for results and reports. */
   playTotals(filter: { from?: string; to?: string; tids?: string[]; screenIds?: string[] }): Promise<PlayTotal[]>;
+  /** Plays per ad and day (the day in the UAE), refused plays left out. */
+  playsByDay(filter: { from?: string; to?: string; tids: string[] }): Promise<PlayDay[]>;
 }
+
+export type PlayDay = { tid: string; date: string; plays: number };
 
 export type PlayTotal = { screenId: string; tid: string | null; outcome: "played" | "violation"; plays: number; durationMs: number; lastPlayedAt: string };
 
@@ -283,6 +287,18 @@ export function createMemoryStore(): GovernanceStore {
     async playTotals({ from, to, tids, screenIds }) {
       return addUp(ledger.filter((entry) => (!screenIds || screenIds.includes(entry.screenId)) &&
         (!from || entry.playedAt >= from) && (!to || entry.playedAt < to) && (!tids || (entry.tid !== null && tids.includes(entry.tid)))));
+    },
+    async playsByDay({ from, to, tids }) {
+      const days = new Map<string, PlayDay>();
+      for (const entry of ledger) {
+        if (entry.outcome !== "played" || entry.tid === null || !tids.includes(entry.tid) || (from && entry.playedAt < from) || (to && entry.playedAt >= to)) continue;
+        const date = new Date(Date.parse(entry.playedAt) + 4 * 3_600_000).toISOString().slice(0, 10);
+        const key = `${entry.tid}|${date}`;
+        const found = days.get(key) ?? { tid: entry.tid, date, plays: 0 };
+        found.plays += 1;
+        days.set(key, found);
+      }
+      return [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
     },
   };
 }
@@ -570,6 +586,19 @@ export function createPostgresStore(): GovernanceStore {
         screenId: String(row.screen_id), tid: (row.tid as string | null) ?? null, outcome: row.outcome as PlayTotal["outcome"],
         plays: Number(row.plays), durationMs: Number(row.duration_ms), lastPlayedAt: String(row.last_played_at),
       }));
+    },
+    async playsByDay({ from, to, tids }) {
+      if (!tids.length) return [];
+      const where = ["outcome = 'played'", "tid = any($1)"];
+      const params: unknown[] = [tids];
+      if (from) { params.push(from); where.push(`played_at >= $${params.length}`); }
+      if (to) { params.push(to); where.push(`played_at < $${params.length}`); }
+      const result = await pool().query(
+        `select tid, to_char(played_at::timestamptz at time zone 'Asia/Dubai', 'YYYY-MM-DD') play_day, count(*)::int plays
+         from governance_ledger where ${where.join(" and ")} group by 1, 2 order by 2`,
+        params,
+      );
+      return result.rows.map((row) => ({ tid: String(row.tid), date: String(row.play_day), plays: Number(row.plays) }));
     },
   };
 }

@@ -2,7 +2,7 @@ import { fromDubai } from '@/lib/booking-time';
 import { fmtDate, fmtDateTime } from '@/lib/dates';
 import type { TargetAge } from '@/lib/market-client';
 import { countText } from '@/lib/site-count';
-import { siteLang, t, tf } from '@/lib/site-lang';
+import { t, tf } from '@/lib/site-lang';
 
 /**
  * Small words the booking pages, the results page and the review queue share: counts, ages, sizes
@@ -15,23 +15,9 @@ export const verdictText = { clear: 'Looks fine', needs_changes: 'Needs changes'
 export const verdictTone = { clear: 'text-emerald-700 dark:text-emerald-400', needs_changes: 'text-amber-700 dark:text-amber-400', likely_refused: 'text-destructive' } as const;
 /** A booking's date and time as people read it, in Dubai time. */
 export const fmtDay = (local: string) => { const d = fromDubai(local); return Number.isNaN(d.getTime()) ? local.replace('T', ' ') : fmtDateTime(d, { timeZone: 'Asia/Dubai', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }, 'en-GB'); };
-/** A comma between items in the reader's language. */
-export const listSep = () => (siteLang() === 'ar' ? '، ' : ', ');
 /** "(estimate)" stays on the line with the words before it, so it never wraps onto a line of its own. */
 export const keepTogether = (text: string) => text.replace(/ \(/g, '\u00a0(');
-/**
- * A count with its noun. English has one word for 1 and one for more; Arabic has its own word for 1 and 2,
- * the plural for 3 to 10 and the singular from 11, so those are separate keys read only on Arabic pages.
- */
-export function counted(n: number, words: { one: string; two: string; few: string; many: string }): string {
-  if (n === 1) return t(words.one);
-  if (siteLang() === 'ar') {
-    if (n === 2) return t(words.two);
-    if (n % 100 >= 3 && n % 100 <= 10) return tf(words.few, { n: n.toLocaleString('en-US') });
-  }
-  return tf(words.many, { n: n.toLocaleString('en-US') });
-}
-export const screensCounted = (n: number) => counted(n, { one: '1 screen', two: '2 screens', few: '{n} screens, 3 to 10', many: '{n} screens' });
+export { counted, listSep, screensCounted } from '@/lib/counted';
 export const daysCounted = (n: number) => countText(n, 'day');
 /** Planned for anyone under 18, in part or in whole. */
 export const aimedAtMinors = (age: TargetAge | undefined) => Boolean(age && ((age.min !== null && age.min < 18) || (age.max !== null && age.max < 18)));

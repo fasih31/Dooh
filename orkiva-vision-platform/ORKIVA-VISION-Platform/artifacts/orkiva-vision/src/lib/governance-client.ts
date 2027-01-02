@@ -109,9 +109,12 @@ export const pullApproval = (tid: string, reason: string) => post<{ approval: Ap
 // ------------------------------------------------------------------ player (device key, no session)
 
 export type ManifestItem = { tid: string; token: string; title: string; mediaPath: string; sha256: string; qr?: { link: string; rows: string[] } };
+export type PublishedKey = { alg: 'Ed25519'; kid: string; x: string; current: boolean; endorsements?: Array<{ by: string; signature: string }> };
 export type Manifest = {
   screen: { id: string; name: string; area: string; permitStatus: string }; serverTime: string;
-  signingKey: { alg: 'Ed25519'; kid: string; x: string }; items: ManifestItem[]; pulled: string[];
+  signingKey: { alg: 'Ed25519'; kid: string; x: string };
+  /** Only during a planned change of key: every key approvals may be checked with, each with what vouches for it. */
+  signingKeys?: PublishedKey[]; items: ManifestItem[]; pulled: string[];
   /** Approved ads that can't play yet: not paid for, or paused by the brand. Counts only. */
   waiting?: { unpaid: number; paused: number; moment?: number };
   /** Live emergency messages for this screen, each signed like an approval. */

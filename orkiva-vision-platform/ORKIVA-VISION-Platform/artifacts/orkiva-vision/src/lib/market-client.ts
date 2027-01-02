@@ -64,7 +64,7 @@ export type Submission = {
   /** Who ended the ad: the brand, the ORKIVA team, the reviewer, or the system (unpaid: its last day passed with the bill unpaid). */
   cancelled?: { by: string; name: string; at: string; who?: 'brand' | 'team' | 'reviewer' | 'system'; unpaid?: boolean; expired?: boolean };
   /** The reviewer took the approved ad off the screens, and what happened to its bill. */
-  pulled?: { at: string; name: string; reason: string; reviewer?: 'orkiva'; bill: 'none' | 'cancelled' | 'refund_requested' | 'nothing_left'; refundRequestId?: string };
+  pulled?: { at: string; name: string; reason: string; reviewer?: 'orkiva'; bill: 'none' | 'cancelled' | 'refund_requested' | 'nothing_left' | 'payment_pending'; refundRequestId?: string };
   /** The brand's website. Each screen gets its own short link and QR code that forwards there once approved. */
   landingUrl?: string; qrOnScreen?: boolean; links?: Array<{ screenId: string; code: string }>;
   /** The same ad resized for screens of another shape. The reviewer approves every version. */
@@ -164,7 +164,7 @@ export const listSubmissions = (status?: string) => request<{ submissions: Array
 export type AudiencePackage = { id: string; name: string; description: string; hours: { start: string; end: string } | null; screens: string[]; areas: string[]; dailyViews: number; dailyAed: number };
 export const audiencePackages = () => request<{ packages: AudiencePackage[] }>('/api/market/packages').then((r) => r.packages);
 export const sendAd = (input: { title: string; copy: string; dataUrl?: string; fixes?: string; fixNote?: string; screens: string[]; validFrom: string; validTo: string; dailyHours?: { start: string; end: string }; moment?: { action: 'show' | 'pause' | 'boost'; text: string; conditions?: SavedMoment['conditions'] }; adPermit?: string; targetAge?: TargetAge; liveLine?: { template: string; position: 'top' | 'bottom' }; landingUrl?: string; qrOnScreen?: boolean; versions?: Array<{ creativeId: string; screens: string[]; fit: 'fill' | 'crop' }>;
-  /** The total the brand saw when they pressed Send. The server answers 409 PRICE_CHANGED when it is no longer right. */ seenTotalAed?: number; currency?: string }) =>
+  /** The total the brand saw when they pressed Send. The server answers 409 PRICE_CHANGED when it is no longer right. */ seenTotalAed?: number; seenCurrency?: string }) =>
   post<Stored<Submission>>('/api/market/submissions', input);
 /** Uploads one resized version of a picture ad, before the ad is sent. */
 export const uploadAdVersion = (input: { title: string; dataUrl: string }) => post<{ id: string; sha256: string; width: number | null; height: number | null }>('/api/market/ad-versions', input);
@@ -403,6 +403,10 @@ export type Invoice = {
   subtotalAed: number; serviceFeeAed?: number; brandFeeRate?: number; vatAed: number; totalAed: number; feeRate: number; issuedAt: string; dueOn: string;
   country?: Country; currency?: string; vatRate?: number;
   payment?: { provider: string; reference: string; live: boolean; at: string; by: string };
+  /** Set while the payment company hasn't said whether the money moved (status 'pending'). */
+  paymentTry?: { at: string; by: string };
+  /** A bill made again after a late approval or payment names the one it took the place of, and the other way round. */
+  replaces?: { id: string; number: string }; replacedBy?: { id: string; number: string };
   einvoice?: EInvoiceStamp;
   /** The buyer's tax details, when the brand had saved them before the invoice was issued. */
   buyerVatNumber?: string; buyerLegalName?: string;
@@ -449,6 +453,9 @@ export const pauseScreen = (submissionId: string, screenId: string, reason?: str
 export const listInvoices = () => request<{ invoices: InvoiceRow[]; paymentReady?: boolean; /** ORKIVA's bank details per country with an unpaid bill; null when none are set yet. */ bankDetails?: Record<string, string[] | null> }>('/api/market/invoices');
 export const payInvoice = (id: string) => post<InvoiceRow>(`/api/market/invoices/${encodeURIComponent(id)}/pay`, {});
 export const markInvoicePaid = (id: string, reference: string) => post<InvoiceRow>(`/api/market/invoices/${encodeURIComponent(id)}/mark-paid`, { reference });
+/** Finance says what became of a payment or payout the payment company never answered about. */
+export const settlePayment = (kind: 'invoices' | 'payouts', id: string, input: { moved: boolean; reason: string; reference?: string }) =>
+  post<unknown>(`/api/market/${kind}/${encodeURIComponent(id)}/payment-outcome`, input);
 
 // ------------------------------------------------------------------ tax details and credit notes
 
@@ -471,6 +478,7 @@ export const issueCreditNote = (invoiceId: string, input: { screenId: string } |
 export type Payout = {
   ownerOrganizationId: string; ownerName: string; amountAed: number; currency?: string; requestedBy: string; requestedAt: string;
   decision?: { by: string; at: string; note: string; provider?: string; reference?: string; live?: boolean };
+  paymentTry?: { at: string; by: string };
 };
 /** availableAed is ready to ask for; onTheWayAed gets ready as the booked days run; paidAheadAed comes off the next bookings. */
 export type EarningsTotals = { grossAed: number; feeAed: number; earnedAed: number; paidOutAed: number; availableAed: number; onTheWayAed: number; paidAheadAed: number };
@@ -506,7 +514,7 @@ export type AdminOverview = {
   totals: {
     screens: number; online: number; listed: number; paused: number; unlisted: number; bookingsHeld: number; bookingsConfirmed: number; adsWaiting: number;
     invoicesDue: number; dueAed: number; invoicesOverdue: number; paidAed: number; feesAed: number; ownerFeesAed: number; brandFeesAed: number;
-    waitingPermit?: number; payoutsRequested: number; payoutsRequestedAed: number; payoutsPaidAed: number; openTickets: number; feePercent: number; ownerPercent: number; brandPercent: number;
+    waitingPermit?: number; paymentsPending?: number; payoutsPending?: number; payoutsRequested: number; payoutsRequestedAed: number; payoutsPaidAed: number; openTickets: number; feePercent: number; ownerPercent: number; brandPercent: number;
     governmentShareAed?: number; orkivaNetAed?: number; refundedAed?: number; governmentPercent?: Record<string, number>;
   };
   otherCurrencies?: Record<string, { paid: number; due: number; fees: number; government?: number; net?: number; refunded?: number }>;

@@ -28,6 +28,7 @@ const pill = 'inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[1
 export function InvoiceState({ row }: { row: InvoiceRow }) {
   if (row.status === 'void') return <span className={`${pill} bg-muted text-muted-foreground`}>{t('Cancelled')}</span>;
   if (row.status === 'paid') return <span className={`${pill} bg-emerald-500/10 text-emerald-600 dark:text-emerald-400`}>{t('Paid')}</span>;
+  if (row.status === 'pending') return <span className={`${pill} bg-amber-500/10 text-amber-600 dark:text-amber-400`}>{t('Payment being checked')}</span>;
   if (row.overdue) return <span className={`${pill} bg-destructive/10 text-destructive`}>{t('Overdue')}</span>;
   return <span className={`${pill} bg-amber-500/10 text-amber-600 dark:text-amber-400`}>{tf('Due on {date}', { date: billDay(row.data.dueOn) })}</span>;
 }
@@ -136,6 +137,9 @@ export function BillPanel({ row, credits, bank, payOnline, paying, result, onPay
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3 text-[14px]"><span className="text-muted-foreground">{billDates(row)}</span><InvoiceState row={row} /></div>
         <Lines row={row} />
       </div>
+      {row.status === 'pending' && <p className="rounded-lg bg-amber-500/10 p-4 text-[14px]" role="status" data-testid={`bill-pending-${row.id}`}>{t("The payment company hasn't told us yet whether this payment went through. Please don't pay again: the ORKIVA team is checking, and this page will show the answer.")}</p>}
+      {d.replacedBy && <p className="text-[14px] text-muted-foreground" data-testid={`bill-replaced-${row.id}`}>{tf('Replaced by {number}, for the days that are left. Pay that one.', { number: d.replacedBy.number })}</p>}
+      {d.replaces && <p className="text-[14px] text-muted-foreground" data-testid={`bill-replaces-${row.id}`}>{tf('Takes the place of {number}. You pay only for the days that are left.', { number: d.replaces.number })}</p>}
       {row.status === 'due' && (!payOnline || bank) && <BankTransfer row={row} bank={bank} payOnline={payOnline} />}
       {credits.map((note) => <div key={note.id} className="rounded-lg bg-emerald-500/10 p-4 text-[14px]" data-testid={`credit-note-${note.id}`}>
         <div className="flex flex-wrap items-baseline justify-between gap-2"><b>{tf('{amount} back to you', { amount: aed(note.data.totalAed, note.data.currency) })}</b><span className="text-muted-foreground">{billDay(note.data.issuedAt)}</span></div>
@@ -187,7 +191,7 @@ function BillPrint({ row, credits }: { row: InvoiceRow; credits: Array<Stored<Cr
     <section className="bill-parties">
       <div><p className="is-quiet">{t('Billed to')}</p><p><b><bdi>{d.buyerLegalName ?? d.brandName}</bdi></b></p>{d.buyerVatNumber && <p>{t('VAT number')} <bdi dir="ltr">{d.buyerVatNumber}</bdi></p>}</div>
       <div><p>{tf('Issued on {date}', { date: billDay(d.issuedAt) })}</p>
-        <p>{row.status === 'paid' ? (d.payment ? tf('Paid on {date}', { date: billDay(d.payment.at) }) : t('Paid')) : row.status === 'void' ? t('Cancelled, nothing to pay') : tf('Due on {date}', { date: billDay(d.dueOn) })}</p></div>
+        <p>{row.status === 'paid' ? (d.payment ? tf('Paid on {date}', { date: billDay(d.payment.at) }) : t('Paid')) : row.status === 'void' ? t('Cancelled, nothing to pay') : row.status === 'pending' ? t('Payment being checked') : tf('Due on {date}', { date: billDay(d.dueOn) })}</p></div>
     </section>
     <table>
       <thead><tr><th>{d.title} · {billDates(row)}</th><th>{t('Amount')}</th></tr></thead>

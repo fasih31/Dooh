@@ -1,3 +1,4 @@
+import { JoinLink } from "@/components/join-link";
 import { basePath, lh, t, tf } from "@/lib/site-lang";
 import {
   ArrowRight,
@@ -565,13 +566,13 @@ export function PublicCatalogueRoute() {
           </div>
         ) : null}
         <div className="mt-10 flex flex-wrap gap-3">
-          <Link
-            href={lh(surface.cta?.href ?? (isLegal ? "/contact" : "/create-account"))}
+          <JoinLink
+            to={surface.cta?.href ?? (isLegal ? "/contact" : "/create-account")}
             className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-[14px] font-medium text-primary-foreground"
           >
             {t(surface.cta?.label ?? (isLegal ? "Ask a question" : "Get started"))}{t(" ")}
             <ArrowRight size={15} />
-          </Link>
+          </JoinLink>
           <Link
             href={lh("/")}
             className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-5 py-2.5 text-[14px] font-medium text-foreground"

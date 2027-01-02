@@ -1403,6 +1403,13 @@ async function buildPublicScreens() {
   return rows.sort((a, b) => a.location.localeCompare(b.location) || a.name.localeCompare(b.name));
 }
 
+/** What still needs the finance team comes first and is never cut off by newer, settled rows. */
+function openFirst<T>(rows: Array<StoredRecord<T>>, open: string[]): Array<StoredRecord<T>> {
+  const rank = (row: StoredRecord<T>) => { const place = open.indexOf(row.status); return place < 0 ? open.length : place; };
+  const waiting = rows.filter((row) => open.includes(row.status)).sort((a, b) => rank(a) - rank(b)).slice(0, 300);
+  return [...waiting, ...rows.filter((row) => !open.includes(row.status)).slice(0, Math.max(0, 50 - waiting.length))];
+}
+
 export async function adminOverview(session: SessionClaims) {
   if (spaceOf(session) !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "The admin page is for the ORKIVA team");
   const records = recordStore();
@@ -1485,12 +1492,12 @@ export async function adminOverview(session: SessionClaims) {
     },
     otherCurrencies,
     // With the end of each owner's bank account as it is now, and whether it changed since the payout was asked for.
-    payouts: await Promise.all(payouts.slice(0, 50).map(async (row) => {
+    payouts: await Promise.all(openFirst(payouts, ['pending', 'requested']).map(async (row) => {
       if (row.status !== "requested") return row;
       const current = await payoutAccountTail(row.data.ownerOrganizationId);
       return { ...row, accountNow: current, accountChanged: accountNeedsCheck(current, row.data.account) };
     })),
-    invoices: invoices.slice(0, 50).map(withState),
+    invoices: openFirst(invoices, ['pending', 'due']).map(withState),
     organizations: [...organizations.entries()].map(([id, org]) => ({ id, ...org })).sort((a, b) => a.name.localeCompare(b.name)),
   };
 }

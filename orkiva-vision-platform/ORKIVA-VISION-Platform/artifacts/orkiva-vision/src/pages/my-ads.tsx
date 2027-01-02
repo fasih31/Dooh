@@ -19,6 +19,7 @@ import { fmtDate } from '@/lib/dates';
 import { countText } from '@/lib/site-count';
 import { placeName } from '@/lib/place-names';
 import { GetHelpLink } from '@/components/get-help';
+import { useTellNeedsYou } from '@/lib/needs-you';
 import { SendChanges } from '@/components/send-changes';
 
 /**
@@ -237,6 +238,7 @@ function AdDetail({ id, ads, error, refresh }: { id: string; ads: Ad[] | null; e
     {s.data.pulled && <NextStep testId="ad-pulled" tone="bad" title={t('The reviewer took this ad off the screens.')}
       action={s.data.pulled.bill === 'refund_requested' || s.data.pulled.bill === 'nothing_left' ? <Link href={bill} className={quiet}>{t('Open the bill')}</Link> : undefined}>
       {t('The reviewer said:')} <bdi>{s.data.pulled.reason}</bdi>. {s.data.pulled.bill === 'cancelled' ? t('Its bill is cancelled. You pay nothing.')
+        : s.data.pulled.bill === 'payment_pending' ? t('Your payment is still being checked. If it went through, we ask for a refund of the days that did not play.')
         : s.data.pulled.bill === 'refund_requested' ? t("You already paid, so we asked the ORKIVA team to refund the days that didn't play.")
           : s.data.pulled.bill === 'nothing_left' ? t('No whole day was left to play, so no refund was asked for. You can ask for one from the bill.') : t("You haven't been charged.")}</NextStep>}
     {s.status === 'changes' && <SendChanges key={s.updatedAt} ad={s} onDone={refresh} />}
@@ -385,6 +387,7 @@ function Todo({ href, title, text, action, tone }: { href: string; title: string
 function NeedsYou({ children, empty }: { children: ReactNode[]; empty: string }) {
   // Lists of rows come in as nested arrays: flatten them so the heading counts every row it shows.
   const items = (children.flat(2) as ReactNode[]).filter(Boolean);
+  useTellNeedsYou(items.length);
   // The bell in the top bar brings people here.
   useEffect(() => {
     const show = () => {
@@ -509,14 +512,14 @@ export function OwnerHome() {
   const rows = screens.data ?? [];
   const bookable = rows.filter((r) => r.listing && !r.listing.paused && r.permitStatus === 'valid').length;
   const waitingWork = rows.filter((r) => !(r.listing && !r.listing.paused && r.permitStatus === 'valid'));
-  // Running now or coming up; ended bookings stay under Finished bookings on the Bookings and money page.
+  // Running now or coming up; ended bookings stay under Finished bookings on the Bookings and earnings page.
   const active = currentBookings(bookings.data ?? []).length;
   const first = session?.name ? session.name.split(' ')[0] : '';
   return <Page bare testId="owner-home" title={first ? tf('Welcome, {name}', { name: first }) : t('Welcome')}>
     <Greeting title={first ? tf('Good to see you, {name}', { name: first }) : t('Good to see you')} text={rows.length ? t('Brands pay before their ad plays. Your share gets ready to pay out as each booked day runs.') : t('Add the place, size, permit and a daily price.')}>
       <div className="mt-7 flex flex-wrap justify-center gap-2">
         <Link href="/listings" className={primary} data-testid="button-home-add-screen"><Monitor size={15} /> {rows.length ? t('Add or edit screens') : t('Add a screen')}</Link>
-        {rows.length > 0 && <Link href="/earnings" className={quiet}><Wallet size={15} /> {t('Bookings and money')}</Link>}
+        {rows.length > 0 && <Link href="/earnings" className={quiet}><Wallet size={15} /> {t('Bookings and earnings')}</Link>}
       </div>
     </Greeting>
     <Problem text={screens.error || money.error || bookings.error} onRetry={() => Promise.all([screens.refresh(), money.refresh(), bookings.refresh()])} />

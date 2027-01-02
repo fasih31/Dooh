@@ -406,7 +406,7 @@ export function SendAdPage() {
         liveLine: !anyPrinted && live.text.trim() ? { template: live.text.trim(), position: live.position } : undefined,
         landingUrl: landingUrl.trim() || undefined, qrOnScreen: anyDigital ? qrOnScreen : undefined,
         versions: versions.length ? versions : undefined,
-        seenTotalAed: seen, currency: price?.currency,
+        seenTotalAed: seen, seenCurrency: price?.currency,
       });
       const charged = ad.data.price;
       setSent({ ad, total: charged ? { amount: charged.totalAed, currency: charged.currency } : price ? { amount: price.totalAed, currency: price.currency } : null });

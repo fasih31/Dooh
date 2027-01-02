@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { deviceFetch, deviceJson, type ApprovalClaims, type Manifest } from '@/lib/governance-client';
 import { fillLiveLine, type LiveValues } from '@/lib/live-line';
-import { canVerifyHere, importSigningKey, msUntilPlayEnds, playBlockedReason, sha256HexOf, verifyAlertToken, verifyToken, type ScreenAlert } from '@/lib/approval-verify';
+import { canVerifyHere, importSigningKey, nextPin, withAnyKey, type Pin, msUntilPlayEnds, playBlockedReason, sha256HexOf, verifyAlertToken, verifyToken, type ScreenAlert } from '@/lib/approval-verify';
 import { takePlayerKey } from '@/lib/player-handoff';
 import { appLang, setAppLang, t, tf } from '@/lib/site-lang';
 import { fmtDateTime, fmtTime } from '@/lib/dates';
@@ -62,7 +62,6 @@ function QrCorner({ qr }: { qr: NonNullable<Playable['qr']> }) {
   </div>;
 }
 type PlayReport = { tid: string; creativeSha256: string; startedAt: string; durationMs: number };
-type Pin = { kid: string; x: string };
 
 const readJson = <T,>(key: string, fallback: T): T => {
   try { const raw = localStorage.getItem(key); return raw ? (JSON.parse(raw) as T) : fallback; } catch { return fallback; }
@@ -141,7 +140,7 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
 
   const screenIdRef = useRef(screenId);
   screenIdRef.current = screenId;
-  const keyRef = useRef<CryptoKey | null>(null);
+  const keyRef = useRef<{ of: string; keys: CryptoKey[] }>({ of: '', keys: [] });
   const pulledRef = useRef(new Set<string>());
   const playlistRef = useRef<Playable[]>([]);
   const currentRef = useRef<{ item: Playable; startedAt: number } | null>(null);
@@ -217,8 +216,7 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
 
   // ---------------------------------------------------------------- emergency messages
   const acceptAlert = useCallback(async (token: string, here: string) => {
-    if (!keyRef.current) return;
-    const claims = await verifyAlertToken(token, keyRef.current);
+    const claims = await withAnyKey(keyRef.current.keys, (key) => verifyAlertToken(token, key));
     if (!claims || !claims.screens.includes(here) || Date.parse(claims.validTo) <= Date.now()) return;
     setAlerts((now) => [...now.filter((alert) => alert.aid !== claims.aid), claims]);
   }, []);
@@ -234,14 +232,19 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
       const manifest = await deviceJson<Manifest>(deviceKey, '/api/player/manifest');
       setScreenName(`${manifest.screen.name} · ${manifest.screen.area}`);
       setScreenId(manifest.screen.id);
-      const pin = readJson<Pin | null>(PIN_STORE, null);
-      if (!pin || pin.kid !== manifest.signingKey.kid || pin.x !== manifest.signingKey.x) {
+      // A new key is accepted only when the one this screen was paired with has signed it.
+      const pin = await nextPin(readJson<Pin | null>(PIN_STORE, null), manifest);
+      if (!pin) {
         setProblem(t("The signing key for approvals has changed since this screen was paired. Nothing will play until the screen is paired again."));
         playlistRef.current = [];
         setPlaylist([]);
         return;
       }
-      if (!keyRef.current) keyRef.current = await importSigningKey(pin.x);
+      const trusted = JSON.stringify(pin);
+      if (keyRef.current.of !== trusted) {
+        keyRef.current = { of: trusted, keys: await Promise.all([pin, ...(pin.also ?? [])].map((key) => importSigningKey(key.x))) };
+        localStorage.setItem(PIN_STORE, trusted);
+      }
       if (manifest.screen.permitStatus !== 'valid') setProblem(tf("This screen's permit is {status}, so nothing is approved to play.", { status: t(manifest.screen.permitStatus) }));
       else setProblem('');
       for (const tid of manifest.pulled) pulledRef.current.add(tid);
@@ -253,7 +256,7 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
       const next: Playable[] = [];
       for (const item of manifest.items) {
         if (pulledRef.current.has(item.tid)) continue;
-        const claims = await verifyToken(item.token, keyRef.current);
+        const claims = await withAnyKey(keyRef.current.keys, (key) => verifyToken(item.token, key));
         if (!claims || claims.tid !== item.tid || !claims.screens.includes(manifest.screen.id)) continue;
         // This screen may have its own resized version, approved with the ad.
         const expected = claims.versions?.find((version) => Array.isArray(version.screens) && version.screens.includes(manifest.screen.id))?.sha256 ?? claims.creativeSha256;

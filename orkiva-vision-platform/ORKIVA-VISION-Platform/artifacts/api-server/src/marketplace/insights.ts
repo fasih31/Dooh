@@ -237,6 +237,7 @@ export async function brandResults(session: SessionClaims, input: Record<string,
   const ads = await store.listApprovalsForCreatives((await store.listCreatives(session.organizationId)).map((creative) => creative.id));
   const bookedOn = [...new Set(ads.flatMap((ad) => ad.claims.screens))];
   const totals = ads.length ? await store.playTotals({ from: range.from, to: range.to, tids: ads.map((ad) => ad.tid) }) : [];
+  const byDay = ads.length ? await store.playsByDay({ from: range.from, to: range.to, tids: ads.map((ad) => ad.tid) }) : [];
   // Every play on the same screens in the period, so each ad's share of screen time can be shown.
   const everyone = ads.length ? (await store.playTotals({ from: range.from, to: range.to, screenIds: bookedOn })).filter((total) => total.outcome === "played") : [];
   const screenName = await store.getScreens(bookedOn);
@@ -293,6 +294,7 @@ export async function brandResults(session: SessionClaims, input: Record<string,
       hours: hours(played.reduce((sum, total) => sum + total.durationMs, 0)),
       lastPlayedAt: played.map((total) => total.lastPlayedAt).sort().at(-1) ?? null,
       pullReason: ended === "pulled" ? ad.pullReason : null, topScreens: perScreen.slice(0, 5), posters,
+      daily: byDay.filter((row) => row.tid === ad.tid).map(({ date, plays }) => ({ date, plays })),
       shareOfScreenTime: shareOf(played, everyone, ad.claims.screens),
       carbon: carbonFor(played, perScreen.reduce((sum, row) => sum + row.views, 0)),
     };

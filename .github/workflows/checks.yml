@@ -79,7 +79,7 @@ jobs:
         run: npx tsc --noEmit -p tsconfig.json
       - name: Date tests
         working-directory: orkiva-vision-platform/ORKIVA-VISION-Platform/artifacts/orkiva-vision
-        run: node --test scripts/dates.test.mjs
+        run: node --test scripts/dates.test.mjs scripts/booking.test.mjs
       - name: Every text has Arabic
         run: node scripts/check-arabic-keys.mjs
       - name: Security checks

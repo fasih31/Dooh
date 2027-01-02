@@ -42,14 +42,13 @@ const CataloguePage = lazyPage(() => import("@/pages/public-detail"), (m) => fun
 
 // ------------------------------------------------------------------ the signed-in app
 const PortalShell = lazyPage(() => import("@/components/portal-shell"), (m) => m.PortalShell);
-const market = () => import("@/pages/market");
-const ApprovalsQueuePage = lazyPage(market, (m) => m.ApprovalsQueuePage);
-const AreaReportsPage = lazyPage(market, (m) => m.AreaReportsPage);
-const EmergencyPage = lazyPage(market, (m) => m.EmergencyPage);
-const PricingAiPage = lazyPage(market, (m) => m.PricingAiPage);
-const ResultsPage = lazyPage(market, (m) => m.ResultsPage);
-const ScreenHealthPage = lazyPage(market, (m) => m.ScreenHealthPage);
-const SendAdPage = lazyPage(market, (m) => m.SendAdPage);
+const ApprovalsQueuePage = lazyPage(() => import("@/pages/reviews"), (m) => m.ApprovalsQueuePage);
+const AreaReportsPage = lazyPage(() => import("@/pages/reports"), (m) => m.AreaReportsPage);
+const EmergencyPage = lazyPage(() => import("@/pages/emergency"), (m) => m.EmergencyPage);
+const PricingAiPage = lazyPage(() => import("@/pages/suggested-prices"), (m) => m.PricingAiPage);
+const ResultsPage = lazyPage(() => import("@/pages/results"), (m) => m.ResultsPage);
+const ScreenHealthPage = lazyPage(() => import("@/pages/screen-health"), (m) => m.ScreenHealthPage);
+const SendAdPage = lazyPage(() => import("@/components/booking/send-ad"), (m) => m.SendAdPage);
 const supportDesk = () => import("@/pages/support-desk");
 const HelpDeskPage = lazyPage(supportDesk, (m) => m.HelpPage);
 const SupportInboxPage = lazyPage(supportDesk, (m) => m.SupportInboxPage);

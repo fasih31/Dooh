@@ -5,7 +5,7 @@ import {
   type CompanyCheck, type CompanyCheckStatus, type Country, type MyCompanyCheck,
 } from '@/lib/market-client';
 import { button, card, danger, field, label, Loading, primary, Problem, quiet, Section, useLoad } from '@/components/app-ui';
-import { counted } from '@/pages/market';
+import { counted } from '@/lib/counted';
 import { useWorkspace } from '@/lib/workspace-context';
 import { t, tf } from '@/lib/site-lang';
 import { fmtDate } from '@/lib/dates';

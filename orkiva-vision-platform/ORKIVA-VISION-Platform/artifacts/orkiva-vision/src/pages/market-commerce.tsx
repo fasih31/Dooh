@@ -2,11 +2,11 @@ import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'reac
 import { Link, useLocation } from 'wouter';
 import { ChevronRight } from 'lucide-react';
 import {
-  adminOverview, aed, cancelAd, currentBookings, moneyTotal, countryName, COUNTRIES, listRegulators, saveRegulatorCountries, type Country, commissionSettings, decidePayout, percentText, removeCommissionDeal, saveCommission, saveCommissionDeal, type AdminOverview, listBookings, listCompanyChecks, listInvoices, markInvoicePaid, ownerEarnings, payInvoice,
+  adminOverview, aed, cancelAd, currentBookings, moneyTotal, countryName, COUNTRIES, listRegulators, saveRegulatorCountries, type Country, commissionSettings, decidePayout, percentText, removeCommissionDeal, saveCommission, saveCommissionDeal, type AdminOverview, listBookings, listCompanyChecks, listInvoices, markInvoicePaid, settlePayment, ownerEarnings, payInvoice,
   myCompanyCheck, requestPayout, when, listPartners, createPartner, revokePartner, type InvoiceRow, invoiceNumber, getTaxDetails, saveTaxDetails, listCreditNotes, issueCreditNote, type TaxAddress, type TaxDetailsView,
 } from '@/lib/market-client';
 import { button, card, danger, field, label, Loading, Page, primary, Problem, quiet, Section, Segmented, Stat, useLoad } from '@/components/app-ui';
-import { counted } from '@/pages/market';
+import { counted } from '@/lib/counted';
 import { authOptions, invitePerson, listTeam, removeTeamMember, type TeamMember } from '@/lib/account-client';
 import { useWorkspace } from '@/lib/workspace-context';
 import { ApprovalAuthoritySetting } from '@/components/approval-authority-setting';
@@ -169,7 +169,8 @@ export function BillingPage() {
 
   const ordered = billsInOrder(invoices.data ?? []);
   const due = ordered.filter((row) => row.status === 'due');
-  const past = ordered.filter((row) => row.status !== 'due');
+  const checking = ordered.filter((row) => row.status === 'pending');
+  const past = ordered.filter((row) => row.status !== 'due' && row.status !== 'pending');
   const shownPast = all ? past : past.slice(0, FIRST_PAID);
   const open = ordered.find((row) => row.id === openId);
   const answered = result && !open ? ordered.find((row) => row.id === result.id) : undefined;
@@ -193,6 +194,13 @@ export function BillingPage() {
           <PayAnswer row={row} result={open ? null : result} />
         </li>)}</ul>}
       </Section>
+      {checking.length > 0 && <Section title={t('Payments being checked')}>
+        <ul className={rowsCard}>{checking.map((row) => <li key={row.id} id={`invoice-${row.id}`} className="flex scroll-mt-24 flex-wrap items-center gap-x-4 gap-y-3 p-4 text-[14px] sm:px-5" data-testid={`invoice-${row.id}`}>
+          <div className="min-w-0 flex-1 basis-[180px]"><h3 className="break-words font-semibold">{row.data.title}</h3><p className="text-muted-foreground">{t("Please don't pay again. We'll show the answer here.")}</p></div>
+          <b className="text-[17px] font-semibold tabular-nums">{aed(row.data.totalAed, row.data.currency)}</b>
+          <button type="button" className={quiet} onClick={() => setOpenId(row.id)} data-testid={`bill-open-${row.id}`}>{t('See the bill')}</button>
+        </li>)}</ul>
+      </Section>}
       {past.length > 0 && <Section title={t('Paid')}>
         <ul className={rowsCard}>{shownPast.map((row) => <li key={row.id} id={`invoice-${row.id}`} className="scroll-mt-24" data-testid={`invoice-${row.id}`}>
           <button type="button" className="flex min-h-[60px] w-full items-center gap-3 px-4 py-3 text-start transition-colors first:rounded-t-xl hover:bg-muted/50 sm:px-5" onClick={() => setOpenId(row.id)} data-testid={`bill-open-${row.id}`}>
@@ -302,7 +310,7 @@ export function EarningsPage() {
         <CompanyCheckCard onChanged={companyCheck.refresh} />
         {data.data.payouts.length > 0 && <ul className={rowsCard} data-testid="payout-list">{data.data.payouts.map((p) => <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 text-[14px] sm:px-5">
           <div className="min-w-0"><b className="font-semibold tabular-nums">{aed(p.data.amountAed, p.data.currency)}</b><p className="text-[13px] text-muted-foreground">{tf('Asked {when}', { when: when(p.data.requestedAt) })}{p.data.decision?.note || p.data.decision?.reference ? ` · ${p.data.decision.note || tf('Payment reference {ref}', { ref: p.data.decision.reference ?? '' })}` : ''}</p></div>
-          <span className={`rounded-full px-2 py-0.5 text-[13px] font-medium ${p.status === 'paid' ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : p.status === 'rejected' ? 'bg-destructive/10 text-destructive' : 'bg-amber-500/10 text-amber-600 dark:text-amber-400'}`}>{p.status === 'paid' ? t('Sent') : p.status === 'rejected' ? t('Not sent') : t('Waiting for ORKIVA')}</span>
+          <span className={`rounded-full px-2 py-0.5 text-[13px] font-medium ${p.status === 'paid' ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : p.status === 'rejected' ? 'bg-destructive/10 text-destructive' : 'bg-amber-500/10 text-amber-600 dark:text-amber-400'}`}>{p.status === 'paid' ? t('Sent') : p.status === 'rejected' ? t('Not sent') : p.status === 'pending' ? t('Being checked with the bank') : t('Waiting for ORKIVA')}</span>
         </li>)}</ul>}
       </Section>
       <Section title={t('Earned from paid invoices')}>
@@ -601,6 +609,7 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
         <Section title={t('Waiting on the team')}>
           <WaitingList rows={[
             { id: 'ads', href: '/approvals-queue', name: t('Ads waiting for approval'), value: tot.adsWaiting },
+            ...(tot.paymentsPending || tot.payoutsPending ? [{ id: 'pending', href: '/admin/money', name: t('Payments to check'), value: (tot.paymentsPending ?? 0) + (tot.payoutsPending ?? 0), tone: 'bad' as const }] : []),
             { id: 'payouts', href: '/admin/money', name: t('Payouts to send'), value: payouts, hint: payouts ? aed(tot.payoutsRequestedAed) : undefined },
             { id: 'invoices', href: '/admin/money', name: t('Unpaid invoices'), value: unpaid, tone: tot.invoicesOverdue ? 'bad' : 'warn' },
             { id: 'checks', href: '/admin/company-checks', name: t('Company checks waiting'), value: checksWaiting },
@@ -661,6 +670,7 @@ function MoneyPanels({ data, onChanged }: { data: AdminOverview; onChanged: () =
       {done && <p role="status" className="rounded-lg border border-emerald-600/25 bg-emerald-50 px-4 py-3 text-[14px] font-medium text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200" data-testid="money-done">{done}</p>}
       <Problem text={problem} />
     </div>}
+    <PaymentsToCheck data={data} busy={busy} onSettle={(id, action, after) => run(id, action, after)} />
     <Section title={t('Payouts to send')} action={waiting.length > 0 ? <CopyPayouts rows={waiting} /> : undefined}>
       {waiting.length === 0 ? <p className={quietLine}>{t('No payouts waiting.')}</p> : <ul className={rowsCard}>{waiting.map((p, index) => {
         const amount = aed(p.data.amountAed, p.data.currency);
@@ -718,6 +728,41 @@ function MoneyPanels({ data, onChanged }: { data: AdminOverview; onChanged: () =
     <RefundRequestsPanel />
     <CreditNotesPanel />
   </>;
+}
+
+/** Payments and payouts the payment company never answered about. Finance looks each one up there, then says what happened. */
+function PaymentsToCheck({ data, busy, onSettle }: { data: AdminOverview; busy: string; onSettle: (id: string, action: () => Promise<unknown>, after: string) => void }) {
+  const [words, setWords] = useState<Record<string, { reason?: string; reference?: string }>>({});
+  const rows = [
+    ...data.invoices.filter((row) => row.status === 'pending').map((row) => ({ kind: 'invoices' as const, id: row.id, name: row.data.brandName, what: tf('Payment for {title}', { title: row.data.title }), amount: aed(row.data.totalAed, row.data.currency), at: row.data.paymentTry?.at ?? row.updatedAt })),
+    ...data.payouts.filter((row) => row.status === 'pending').map((row) => ({ kind: 'payouts' as const, id: row.id, name: row.data.ownerName, what: t('Payout'), amount: aed(row.data.amountAed, row.data.currency), at: row.data.paymentTry?.at ?? row.updatedAt })),
+  ];
+  if (!rows.length) return null;
+  return <Section title={t('Payments to check')}>
+    <p className={quietLine}>{t("The payment company didn't say whether these went through. Look each one up there by its reference below, then say what you found. Nothing can be paid or sent twice until you do.")}</p>
+    <ul className={rowsCard}>{rows.map((row) => {
+      const typed = words[row.id] ?? {};
+      const put = (part: { reason?: string; reference?: string }) => setWords((all) => ({ ...all, [row.id]: { ...all[row.id], ...part } }));
+      const reason = (typed.reason ?? '').trim();
+      const reference = (typed.reference ?? '').trim();
+      return <li key={row.id} className="space-y-3 p-4 text-[14px] sm:px-5" data-testid={`pending-${row.id}`}>
+        <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><b className="break-words font-semibold">{row.name}</b><p className="text-[13px] text-muted-foreground">{row.what} · {when(row.at)}</p></div><b className="text-[17px] font-semibold tabular-nums">{row.amount}</b></div>
+        <InvoiceReference id={row.id} />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label><span className={label}>{t('How you checked')}</span><input className={field} maxLength={300} value={typed.reason ?? ''} onChange={(e) => put({ reason: e.target.value })} data-testid={`pending-reason-${row.id}`} /></label>
+          <label><span className={label}>{t("The payment company's reference, if it went through")}</span><input className={field} maxLength={80} value={typed.reference ?? ''} onChange={(e) => put({ reference: e.target.value })} data-testid={`pending-ref-${row.id}`} /></label>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <ConfirmStep label={t('It went through')} busy={busy === row.id} disabled={reason.length < 5 || reference.length < 4} testId={`pending-moved-${row.id}`}
+            question={tf('Record that {amount} went through for {name}?', { amount: row.amount, name: row.name })} yes={t('Yes, it went through')}
+            onYes={() => onSettle(row.id, () => settlePayment(row.kind, row.id, { moved: true, reason, reference }), tf('{amount} for {name} is recorded as paid.', { amount: row.amount, name: row.name }))} />
+          <ConfirmStep label={t('No money moved')} busy={busy === row.id} disabled={reason.length < 5} testId={`pending-not-moved-${row.id}`}
+            question={tf('Record that no money moved for {name}? It can then be paid or sent again.', { name: row.name })} yes={t('Yes, no money moved')}
+            onYes={() => onSettle(row.id, () => settlePayment(row.kind, row.id, { moved: false, reason }), tf('Recorded: no money moved for {name}.', { name: row.name }))} />
+        </div>
+      </li>;
+    })}</ul>
+  </Section>;
 }
 
 /**

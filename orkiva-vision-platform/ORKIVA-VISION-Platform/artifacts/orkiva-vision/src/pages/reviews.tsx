@@ -1,3 +1,4 @@
+import { useTellNeedsYou } from '@/lib/needs-you';
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { AlertTriangle, CheckCircle2, ChevronDown, Loader2, PencilLine, XCircle } from 'lucide-react';
 import { aiLabel, countryName, creativeBlobUrl, decide, listSubmissions, problemCode, when, type FitFinding, type Stored, type Submission, type TargetAge } from '@/lib/market-client';
@@ -266,6 +267,8 @@ export function ApprovalsQueuePage() {
   const [limit, setLimit] = useState(10);
   const show = (next: typeof tab) => { setTab(next); setPicked(undefined); setLimit(10); setSaid(null); };
   const rows = queue.data ?? [];
+  // The number on the bell, for people who decide. The list of past decisions doesn't count.
+  useTellNeedsYou(canAct && tab === 'waiting' && queue.data ? rows.length : null);
   const gone = typeof picked === 'string' && !rows.some((row) => row.id === picked);
   const openId = picked === undefined || gone ? (tab === 'waiting' ? rows[0]?.id : undefined) : picked;
 
