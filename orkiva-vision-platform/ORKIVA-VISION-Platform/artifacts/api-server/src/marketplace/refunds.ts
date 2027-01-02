@@ -39,6 +39,8 @@ import { cancelPaidBeforeStart } from "./submissions";
  * (refundAmountNow), and a request gives at most one credit note.
  */
 
+export type StopReason = "permit" | "unavailable";
+const STOP_WORDS: Record<StopReason, string> = { permit: "A screen's permit ended", unavailable: "A screen is no longer available" };
 export type RefundReason = "cancel" | "not_shown" | "other" | "pulled";
 export type RefundRequest = {
   invoiceId: string;
@@ -60,8 +62,8 @@ export type RefundRequest = {
   requestedAt: string;
   /** When the reviewer took the ad off the screens, on a request opened or overtaken by that. */
   pulledAt?: string;
-  /** Why the ad stopped, when it wasn't the reviewer's decision about the ad: the screen's permit ended. */
-  why?: "permit";
+  /** Why the ad stopped, when it wasn't the reviewer's decision about the ad: a screen's permit ended, or its owner can't run it any more. */
+  why?: StopReason;
   decision?: { by: string; at: string; approved: boolean; amountAed?: number; note: string; /** More than the unused days were worth, on purpose. */ overUnused?: boolean; creditNoteId?: string; creditNoteNumber?: string };
 };
 
@@ -69,7 +71,7 @@ const DAY = 86_400_000;
 const round2 = (value: number) => Math.round(value * 100) / 100;
 export const REASON_WORDS: Record<RefundReason, string> = { cancel: "Cancel the ad", not_shown: "The ad didn't play as booked", other: "Something else", pulled: "Taken off by the reviewer" };
 
-const wordsFor = (request: Pick<RefundRequest, "reason" | "why">) => request.why === "permit" && request.reason === "pulled" ? "A screen's permit ended" : REASON_WORDS[request.reason];
+const wordsFor = (request: Pick<RefundRequest, "reason" | "why">) => request.why && request.reason === "pulled" ? STOP_WORDS[request.why] : REASON_WORDS[request.reason];
 
 type Unused = { screenId: string; unusedDays: number; unusedAed: number; refundAed: number };
 
@@ -165,7 +167,7 @@ export async function requestRefund(session: SessionClaims, invoiceId: string, i
  * inside the ad's own lock. Running it again changes nothing. Null when every day had played or nothing is left on the bill.
  */
 export async function openPulledRefund(
-  session: SessionClaims, invoiceId: string, pulled: { at: string; reason: string; screenIds?: string[]; why?: "permit" },
+  session: SessionClaims, invoiceId: string, pulled: { at: string; reason: string; screenIds?: string[]; why?: StopReason },
 ): Promise<StoredRecord<RefundRequest> | null> {
   const records = recordStore();
   const when = new Date(pulled.at);
@@ -187,7 +189,7 @@ export async function openPulledRefund(
     const paused: Record<string, PausedScreen> = { ...(invoice.data.paused ?? {}) };
     for (const line of lines)
       paused[line.screenId] = {
-        at: pulled.at, by: pulled.why === "permit" ? "ORKIVA" : REASON_WORDS.pulled, auto: pulled.why === "permit", unusedDays: line.unusedDays, unusedAed: line.unusedAed, refundAed: line.refundAed, reason: pulled.reason, refundRequestId: id,
+        at: pulled.at, by: pulled.why ? "ORKIVA" : REASON_WORDS.pulled, auto: Boolean(pulled.why), unusedDays: line.unusedDays, unusedAed: line.unusedAed, refundAed: line.refundAed, reason: pulled.reason, refundRequestId: id,
         ...(open?.status === "approved" ? { refunded: true } : open?.status === "refused" ? { kept: true } : {}),
       };
     const stopped: Invoice = { ...invoice.data, paused };
@@ -209,7 +211,7 @@ export async function openPulledRefund(
   }));
   if (request && fresh) {
     await afterSave("refund request log", () => logAction(session, "refund.requested", request.id, { invoiceId, reason: pulled.why ?? "pulled", suggestedAed: request.data.suggestedAed }));
-    await afterSave("refund request email", () => notifyRefundRequested(request.data.brandName, request.data.title, pulled.why === "permit" ? "A screen's permit ended" : REASON_WORDS.pulled, `${request.data.currency} ${(request.data.suggestedAed ?? 0).toLocaleString("en-US")}`));
+    await afterSave("refund request email", () => notifyRefundRequested(request.data.brandName, request.data.title, pulled.why ? STOP_WORDS[pulled.why] : REASON_WORDS.pulled, `${request.data.currency} ${(request.data.suggestedAed ?? 0).toLocaleString("en-US")}`));
   }
   return request;
 }

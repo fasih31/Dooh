@@ -1,3 +1,4 @@
+import { organizationSuspended } from "../auth/organizations";
 import { Router, type IRouter, type Response } from "express";
 import { createHash } from "node:crypto";
 import {
@@ -160,6 +161,10 @@ router.post("/auth/login", async (req, res, next) => {
     // the password account they created and confirmed.
     const demo = referenceAuthenticationEnabled() ? authenticateDemoIdentity(email, password) : null;
     let issued: { token: string; session: import("../auth/session").SessionClaims } | null = null;
+    if (demo && await organizationSuspended(demo.organizationId)) {
+      rightPassword();
+      return res.status(403).json({ error: "This account is suspended. Contact ORKIVA support.", code: "ACCOUNT_SUSPENDED" });
+    }
     if (demo) {
       issued = createSession(demo);
       await persistSession(issued.session);

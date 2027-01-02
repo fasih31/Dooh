@@ -1,6 +1,8 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
 import { databaseConfigured, getPool } from "@workspace/db";
+import { purposeKey } from "../security/purpose-key";
+import { suspendedOrganizations } from "./organizations";
 
 export type PortalId =
   | "advertiser"
@@ -120,7 +122,14 @@ function encode(value: object): string {
 }
 
 function sign(payload: string): string {
-  return createHmac("sha256", secret()).update(payload).digest("base64url");
+  return createHmac("sha256", purposeKey(secret(), "session")).update(payload).digest("base64url");
+}
+
+const startedAt = Date.now();
+/** Sessions signed before each purpose had its own key still work. None of them outlives the first two hours after a start. */
+function signedRight(payload: string, signature: string): boolean {
+  if (constantTimeEqual(signature, sign(payload))) return true;
+  return Date.now() - startedAt < SESSION_TTL_SECONDS * 1000 && constantTimeEqual(signature, createHmac("sha256", secret()).update(payload).digest("base64url"));
 }
 
 function constantTimeEqual(left: string, right: string): boolean {
@@ -201,7 +210,7 @@ export function createSession(identity: DemoIdentity, perspectiveId?: string, in
 
 export function verifySessionToken(token: string): SessionClaims | null {
   const [payload, signature, extra] = token.split(".");
-  if (!payload || !signature || extra || !constantTimeEqual(signature, sign(payload))) return null;
+  if (!payload || !signature || extra || !signedRight(payload, signature)) return null;
   try {
     const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as SessionClaims;
     const now = Math.floor(Date.now() / 1000);
@@ -227,7 +236,7 @@ export function verifySessionToken(token: string): SessionClaims | null {
 
 function decodeVerifiedClaims(token: string): SessionClaims | null {
   const [payload, signature, extra] = token.split(".");
-  if (!payload || !signature || extra || !constantTimeEqual(signature, sign(payload))) return null;
+  if (!payload || !signature || extra || !signedRight(payload, signature)) return null;
   try {
     const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as SessionClaims;
     const now = Math.floor(Date.now() / 1000);
@@ -241,12 +250,14 @@ async function resolveDatabaseSession(token: string): Promise<SessionClaims | nu
   if (!claims) return null;
   const result = await getPool().query<{
     sessionId: string; identityId: string; email: string; displayName: string; organizationId: string; organizationName: string;
-    portal: PortalId; role: string; profile: PerspectiveAssignment["profile"];
-  }>(`select s.id::text as "sessionId", i.id as "identityId", i.email, i.display_name as "displayName",
+    portal: PortalId; role: string; profile: PerspectiveAssignment["profile"]; seenLately: boolean;
+  }>(`select s.id::text as "sessionId", s.last_seen_at > now()-interval '1 minute' as "seenLately", i.id as "identityId", i.email, i.display_name as "displayName",
       m.organization_id as "organizationId", o.name as "organizationName", m.portal, m.role, m.profile
     from sessions s join identities i on i.id=s.identity_id join memberships m on m.identity_id=i.id join organizations o on o.id=m.organization_id
     where s.id=$1::uuid and s.identity_id=$2 and s.revoked_at is null and s.expires_at>now() and s.last_seen_at>now()-interval '45 minutes'
-      and i.status='active' and m.status='active' order by m.created_at`, [claims.sessionId, claims.sub]);
+      and i.status='active' and m.status='active'
+      and not exists (select 1 from orkiva_records r where r.kind='setting' and r.id='suspended-organization:'||m.organization_id and r.status='organization-suspended')
+    order by m.created_at`, [claims.sessionId, claims.sub]);
   if (!result.rows.length) return null;
   const active = result.rows.find((row) => row.organizationId === claims.organizationId && row.portal === claims.portal && row.role === claims.role);
   if (!active) return null;
@@ -255,8 +266,17 @@ async function resolveDatabaseSession(token: string): Promise<SessionClaims | nu
     homePath: homePathFor(row.portal, row.role),
     profile: row.profile, organizationId: row.organizationId, organizationName: row.organizationName,
   }));
-  await getPool().query("update sessions set last_seen_at=now() where id=$1::uuid", [claims.sessionId]);
+  // Written at most once a minute: a page that sends ten requests at once needs one note that the person is here.
+  if (!active.seenLately) await getPool().query("update sessions set last_seen_at=now() where id=$1::uuid", [claims.sessionId]);
   return { ...claims, activePerspectiveId: assignmentId(active.portal, active.role, active.organizationId), email: active.email, name: active.displayName, initials: active.displayName.split(/\s+/).slice(0,2).map((part) => part[0]?.toUpperCase()).join(""), organizationName: active.organizationName, profile: active.profile, perspectives };
+}
+
+/** Without a database: a session in a suspended company is no session, and the person's other companies stay open to them. */
+async function withoutSuspended(claims: SessionClaims | null): Promise<SessionClaims | null> {
+  if (!claims) return null;
+  const suspended = await suspendedOrganizations();
+  if (suspended.has(claims.organizationId)) return null;
+  return suspended.size ? { ...claims, perspectives: claims.perspectives.filter((item) => !suspended.has(item.organizationId)) } : claims;
 }
 
 export async function resolveRequestSession(req: Request, _res: Response, next: NextFunction) {
@@ -265,7 +285,7 @@ export async function resolveRequestSession(req: Request, _res: Response, next: 
   try {
     (req as SessionRequest)[requestSession] = databaseConfigured()
       ? await resolveDatabaseSession(authorization.slice(7).trim())
-      : verifySessionToken(authorization.slice(7).trim());
+      : await withoutSuspended(verifySessionToken(authorization.slice(7).trim()));
     return next();
   } catch (error) { return next(error); }
 }

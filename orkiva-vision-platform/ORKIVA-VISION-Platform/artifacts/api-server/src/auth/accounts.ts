@@ -9,6 +9,7 @@ import { listSecurityEvents } from "../security/events";
 import { recordStore } from "../marketplace/records";
 import type { Ticket } from "../marketplace/assistant";
 import { provisionOidcSuperAdmin } from "../persistence/auth-repository";
+import { organizationSuspended, suspendedOrganizations } from "./organizations";
 import { open, seal, secretBoxReady, SecretBoxUnavailable } from "../security/secret-box";
 import { erasureDueAt } from "../privacy/erasure-schedule";
 import { newRecoveryCodes, newTotpSecret, normalizeRecoveryCode, otpauthUri, base32Encode, recoveryCodeHash, verifyTotp } from "./totp";
@@ -63,7 +64,9 @@ type TotpState = { secret: string | null; enabledAt: string | null; lastStep: nu
 /** One account in the Super Admin's list. No password, secret or recovery code, ever. */
 export type AccountListRow = {
   id: string; name: string; email: string; status: Account["status"]; emailVerified: boolean; authenticatorApp: boolean;
-  organizations: Array<{ id: string; name: string; portal: string; role: string }>;
+  organizations: Array<{ id: string; name: string; portal: string; role: string; /** Filled in by listAccounts. */ suspended?: boolean }>;
+  /** One of the person's companies is suspended, so it is closed to them (see setOrganizationSuspended). */
+  organizationSuspended?: boolean;
 };
 type AccountListQuery = { q: string; status: Account["status"] | null; limit: number; offset: number };
 type TokenRow = { tokenHash: string; purpose: Purpose; email: string; identityId: string | null; payload: SignupPayload | null; failedAttempts: number; expiresAt: number; usedAt: number | null; createdAt: number };
@@ -613,7 +616,19 @@ function identityFor(account: Account): DemoIdentity {
   };
 }
 
-export async function issueSessionFor(account: Account): Promise<{ token: string; session: SessionClaims }> {
+/** Suspended themselves, or with no company left that isn't. They are told the same thing either way. */
+async function shutOut(account: Account): Promise<boolean> {
+  if (account.status === "suspended") return true;
+  const suspended = await suspendedOrganizations();
+  return suspended.size > 0 && account.memberships.length > 0 && account.memberships.every((m) => suspended.has(m.organizationId));
+}
+const SHUT_OUT = () => new AccountError(403, "ACCOUNT_SUSPENDED", "This account is suspended. Contact ORKIVA support.");
+
+export async function issueSessionFor(person: Account): Promise<{ token: string; session: SessionClaims }> {
+  if (await shutOut(person)) throw SHUT_OUT();
+  // Someone in two companies can still use the one that isn't suspended.
+  const suspended = await suspendedOrganizations();
+  const account = suspended.size ? { ...person, memberships: person.memberships.filter((m) => !suspended.has(m.organizationId)) } : person;
   const identity = identityFor(account);
   rememberIdentity(identity);
   const issued = createSession(identity);
@@ -782,7 +797,7 @@ export async function signInWithPassword(emailInput: unknown, password: string):
   const account = isEmailAddress(email) ? await store().findByEmail(email) : null;
   const valid = await verifyPassword(password, account?.passwordHash ?? null);
   if (account && valid) {
-    if (account.status === "suspended") return { ok: false, code: "ACCOUNT_SUSPENDED" };
+    if (await shutOut(account)) return { ok: false, code: "ACCOUNT_SUSPENDED" };
     if (account.status === "invited") await store().update(account.id, { status: "active", verified: true });
     if (needsSignInCode(account, await signInPolicy())) return { ok: false, code: "CODE_REQUIRED", challenge: await startSignInChallenge(account), method: signInMethodOf(account) };
     return { ok: true, issued: await issueSessionFor({ ...account, status: "active" }) };
@@ -807,7 +822,7 @@ function newSignInCode(account: Account, challenge: string): { code: string; pay
  * one-time code is emailed.
  */
 export async function startSignInChallenge(account: Account): Promise<string> {
-  if (account.status === "suspended") throw new AccountError(403, "ACCOUNT_SUSPENDED", "This account is suspended. Contact ORKIVA support.");
+  if (await shutOut(account)) throw SHUT_OUT();
   if (await codesLocked(account)) throw new AccountError(429, "CODE_LOCKED", CODE_LOCKED_MESSAGE);
   const challenge = newToken();
   const method = signInMethodOf(account);
@@ -835,7 +850,7 @@ export async function resendSignInCode(input: Record<string, unknown>): Promise<
   const hash = tokenHash(challenge);
   const row = challenge ? await store().getToken(hash, "signin") : null;
   const account = row?.identityId ? await store().findById(row.identityId) : null;
-  if (!row || !account || account.status === "suspended")
+  if (!row || !account || await shutOut(account))
     throw new AccountError(410, "CODE_EXPIRED", "This code has expired. Sign in again to get a new one.");
   if (await codesLocked(account)) throw new AccountError(429, "CODE_LOCKED", CODE_LOCKED_MESSAGE);
   if (account.totpEnabled) throw new AccountError(409, "CODE_BY_APP", "This account uses an authenticator app. Enter the code from the app, or use a recovery code.");
@@ -899,7 +914,7 @@ export async function finishCodeSignIn(input: Record<string, unknown>): Promise<
   const hash = tokenHash(challenge);
   const row = challenge ? await store().getToken(hash, "signin") : null;
   const account = row?.identityId ? await store().findById(row.identityId) : null;
-  if (!row?.payload || !account || account.status === "suspended" || (!account.totpEnabled && !row.payload.codeHash))
+  if (!row?.payload || !account || await shutOut(account) || (!account.totpEnabled && !row.payload.codeHash))
     throw new AccountError(410, "CODE_EXPIRED", "This code has expired. Sign in again to get a new one.");
   if (await codesLocked(account)) throw new AccountError(429, "CODE_LOCKED", CODE_LOCKED_MESSAGE);
   let secondStep: "email_code" | "authenticator_app" | "recovery_code" = "email_code";
@@ -1173,7 +1188,7 @@ export async function startPasswordReset(emailInput: unknown): Promise<void> {
   const email = normalizeEmail(emailInput);
   if (!isEmailAddress(email)) return;
   const account = await store().findByEmail(email);
-  if (!account || account.status === "suspended" || account.memberships.length === 0) return;
+  if (!account || account.memberships.length === 0 || await shutOut(account)) return;
   await store().dropTokens(email, "reset");
   const token = newToken();
   await store().addToken({ tokenHash: tokenHash(token), purpose: "reset", email, identityId: account.id, payload: null, failedAttempts: 0, expiresAt: Date.now() + LIFETIME.reset, usedAt: null, createdAt: Date.now() });
@@ -1191,7 +1206,7 @@ export async function finishPasswordLink(input: Record<string, unknown>, purpose
   const hash = tokenHash(raw);
   const row = raw ? await store().getToken(hash, purpose) : null;
   const account = row?.identityId ? await store().findById(row.identityId) : null;
-  if (!row || !account || account.status === "suspended" || account.memberships.length === 0)
+  if (!row || !account || account.memberships.length === 0 || await shutOut(account))
     throw new AccountError(410, "LINK_EXPIRED", purpose === "invite" ? "This invitation has expired or was already used. Ask for a new one." : "This reset link has expired or was already used. Ask for a new one.");
   const problem = passwordProblem(password, account.email, account.name);
   if (problem) throw new AccountError(422, "PASSWORD_WEAK", problem);
@@ -1298,6 +1313,8 @@ export async function removeColleague(actor: SessionClaims, idInput: unknown): P
   return { id: person.id, name: person.name };
 }
 
+const COMPANY_SUSPENDED = () => new AccountError(409, "ORGANIZATION_SUSPENDED", "This company is suspended, so nobody can be invited to it. Lift the suspension first.");
+
 export type InviteKind = "regulator" | "team" | "colleague";
 /** link: only when email isn't set up, the one-time link for the inviter to pass on themselves. */
 export type Invited = { email: string; kind: InviteKind; organizationId: string; organizationName: string; link?: string };
@@ -1319,6 +1336,7 @@ export async function inviteMember(invitedBy: SessionClaims, input: Record<strin
   const membership: Membership = kind === "team"
     ? { organizationId: "org-orkiva", organizationName: "ORKIVA", portal: finance ? "finance" : "operations", role: finance ? "ORKIVA Finance Admin" : "Support Agent", profile: finance ? "Administrator" : "Operator" }
     : { organizationId: office?.organizationId ?? `org-gov-${randomUUID()}`, organizationName, portal: "compliance", role: "Regulator", profile: "Reviewer" };
+  if (await organizationSuspended(membership.organizationId)) throw COMPANY_SUSPENDED();
   const account: Account = { id: `usr-${randomUUID()}`, email, name, passwordHash: null, status: "invited", emailVerifiedAt: null, memberships: [membership] };
   await store().create(account, kind === "team" ? "platform" : "authority");
   const link = await sendInvite(account, invitedBy.name);
@@ -1341,6 +1359,7 @@ async function inviteColleague(invitedBy: SessionClaims, email: string, name: st
     throw new AccountError(403, "ROLE_FORBIDDEN", "Only your company's owner can invite colleagues.");
   const main = own.find((m) => m.portal === "advertiser" || m.portal === "agency" || m.portal === "publisher");
   if (!main) throw new AccountError(403, "ROLE_FORBIDDEN", "Only brand, agency and screen owner companies can invite colleagues here.");
+  if (await organizationSuspended(main.organizationId)) throw COMPANY_SUSPENDED();
   const existing = await store().findByEmail(email);
   // Someone who was removed from this same company can be let back in; they sign in with the password they had.
   if (existing && existing.status === "active" && !existing.memberships.length && await store().returnMembership(existing.id, main.organizationId)) {
@@ -1433,12 +1452,28 @@ export async function listAccounts(input: Record<string, unknown>): Promise<{ ac
   const limit = 50;
   const page = Math.max(1, Math.min(1000, Number.parseInt(String(input.page ?? "1"), 10) || 1));
   const { rows, total } = await store().listAccounts({ q, status, limit, offset: (page - 1) * limit });
-  return { accounts: rows, total, page, pages: Math.max(1, Math.ceil(total / limit)) };
+  const suspended = await suspendedOrganizations();
+  const accounts = rows.map((row) => {
+    const organizations = row.organizations.map((org) => ({ ...org, suspended: suspended.has(org.id) }));
+    return { ...row, organizations, organizationSuspended: organizations.some((org) => org.suspended) };
+  });
+  return { accounts, total, page, pages: Math.max(1, Math.ceil(total / limit)) };
 }
 
 /** Every organization with an account. Only for the ORKIVA team's customer list: callers check the team role first. */
 export async function listOrganizations(): Promise<OrganizationSummary[]> {
-  return store().organizations();
+  const suspended = await suspendedOrganizations();
+  return (await store().organizations()).map((org) => (suspended.has(org.id) ? { ...org, status: "suspended" } : org));
+}
+
+/** Signs out everyone in a company and cancels their open sign-in codes and password links. For suspending it. */
+export async function signOutOrganization(organizationId: string): Promise<number> {
+  const people = await store().membersOf(organizationId);
+  for (const person of people) {
+    await revokeAllSessionsFor(person.id);
+    for (const purpose of ["signin", "reset"] as const) await store().dropTokens(person.email, purpose);
+  }
+  return people.length;
 }
 
 export async function emailOfIdentity(identityId: string): Promise<string | null> {

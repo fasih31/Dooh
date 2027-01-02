@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { suspendedOrganizations } from "../auth/organizations";
 import type { SessionClaims } from "../auth/session";
 import { governanceStore, type ScreenRecord } from "../governance/store";
 import { clean, GovernanceError, logAction, permitCover, permitStatus } from "../governance/service";
@@ -207,7 +208,8 @@ type Bookable = { id: string; area: string; slots: number; country: Country; /**
 /** Screens anyone may book: listed, not paused, with an accepted permit, in a country that is not switched off. */
 async function bookableScreens(): Promise<Bookable[]> {
   const at = new Date();
-  const [screens, listings] = await Promise.all([
+  const [suspended, screens, listings] = await Promise.all([
+    suspendedOrganizations(),
     governanceStore().listScreens(),
     recordStore().list<ListingLite>("listing", { statuses: ["active"], limit: "all" }),
   ]);
@@ -215,7 +217,7 @@ async function bookableScreens(): Promise<Bookable[]> {
   const out: Bookable[] = [];
   for (const screen of screens) {
     const listing = byId.get(screen.id);
-    if (!listing || listing.paused || permitStatus(screen, at) !== "valid") continue;
+    if (!listing || listing.paused || suspended.has(screen.ownerOrganizationId) || permitStatus(screen, at) !== "valid") continue;
     const country = countryOr(listing.country ?? screen.country);
     if (countrySettings(country)?.status === "off") continue;
     out.push({ id: screen.id, area: screen.area, slots: listing.slots, country, until: permitCover(screen)?.until });

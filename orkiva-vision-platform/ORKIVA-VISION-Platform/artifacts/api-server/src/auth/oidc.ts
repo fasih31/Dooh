@@ -1,3 +1,4 @@
+import { purposeKey } from "../security/purpose-key";
 import { createHmac, createPublicKey, createVerify, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Request, Response } from "express";
 import { logger } from "../lib/logger";
@@ -63,7 +64,7 @@ function stateSecret() {
 
 function issueState() {
   const payload = Buffer.from(JSON.stringify({ nonce: randomBytes(32).toString("base64url"), issuedAt: Date.now(), random: randomBytes(24).toString("base64url") })).toString("base64url");
-  const signature = createHmac("sha256", stateSecret()).update(payload).digest("base64url");
+  const signature = createHmac("sha256", purposeKey(stateSecret(), "oidc-state")).update(payload).digest("base64url");
   const token = `${payload}.${signature}`;
   return { token, nonce: (JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { nonce: string }).nonce };
 }
@@ -71,7 +72,7 @@ function issueState() {
 function verifyState(token: string): { nonce: string; issuedAt: number } | null {
   const [payload, signature, extra] = token.split(".");
   if (!payload || !signature || extra) return null;
-  const expected = createHmac("sha256", stateSecret()).update(payload).digest("base64url");
+  const expected = createHmac("sha256", purposeKey(stateSecret(), "oidc-state")).update(payload).digest("base64url");
   const suppliedBytes = Buffer.from(signature); const expectedBytes = Buffer.from(expected);
   if (suppliedBytes.length !== expectedBytes.length || !timingSafeEqual(suppliedBytes, expectedBytes)) return null;
   try {

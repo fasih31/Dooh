@@ -1,5 +1,6 @@
 import { withLock } from "../marketplace/records";
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { organizationSuspended } from "../auth/organizations";
 import { effectiveRoleOf, type SessionClaims } from "../auth/session";
 import { logger } from "../lib/logger";
 import { signingKey } from "./keys";
@@ -579,7 +580,8 @@ export async function manifestFor(screen: ScreenRecord) {
   const approvals = await governanceStore().listApprovalsForScreen(screen.id);
   const { active, unpaid, paused } = await sortForScreen(approvals, now, screen.id);
   const key = signingKey();
-  const valid = permitStatus(screen, now) === "valid";
+  // A suspended owner's screens play nothing.
+  const valid = permitStatus(screen, now) === "valid" && !(await organizationSuspended(screen.ownerOrganizationId));
   // Live signals are read only when an ad on this screen depends on them.
   // They are read for the screen's own place and time zone, from its listing.
   const signals = await signalsIfNeeded(valid && active.some((a) => a.claims.moment || a.claims.liveLine), async () =>
@@ -609,6 +611,7 @@ export async function manifestFor(screen: ScreenRecord) {
 }
 
 export async function mediaFor(screen: ScreenRecord, creativeId: string) {
+  if (await organizationSuspended(screen.ownerOrganizationId)) throw new GovernanceError(403, "MEDIA_NOT_APPROVED", "This screen has no active approval for that file");
   const approvals = await governanceStore().listApprovalsForScreen(screen.id);
   const allowed = (await playableOn(approvals, new Date(), screen.id)).some((a) => fileFor(a.claims, screen.id).creativeId === creativeId);
   if (!allowed) throw new GovernanceError(403, "MEDIA_NOT_APPROVED", "This screen has no active approval for that file");

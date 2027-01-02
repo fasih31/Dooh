@@ -100,10 +100,10 @@ export function notifyNotPaidInTime(submission: StoredRecord<Submission>, lines:
   });
 }
 
-/** A screen's permit ended during a paid ad: the brand hears which screens stopped and that the team checks the refund. */
-export function notifyPermitEnded(invoice: StoredRecord<Invoice>, lines: BookingLine[]) {
+/** Screens stopped during a paid ad, because of their permit or their owner: the brand hears which, and that the team checks the refund. */
+export function notifyScreensStopped(invoice: StoredRecord<Invoice>, lines: BookingLine[]) {
   return send(async () => (await emailsForOrganization(invoice.organizationId, [...BRAND_PORTALS]))
-    .map((to) => emails.permitEnded(to, invoice.data.title, lines.map((line) => line.screenName))));
+    .map((to) => emails.screensStopped(to, invoice.data.title, lines.map((line) => line.screenName))));
 }
 
 /** Everyone who runs the owner's account hears when its payout bank account changes, in case it wasn't them. */

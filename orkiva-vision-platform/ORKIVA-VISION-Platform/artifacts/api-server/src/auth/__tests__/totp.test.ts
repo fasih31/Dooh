@@ -344,7 +344,7 @@ test("only a Super Admin lists accounts, with no secrets, and sees who is suspen
   const rows = all.body.accounts as Array<Record<string, unknown>>;
   assert.equal(all.body.total, 2);
   const row = rows.find((r) => r.email === "brand@coffee.example")!;
-  assert.deepEqual(Object.keys(row).sort(), ["authenticatorApp", "email", "emailVerified", "id", "name", "organizations", "status"]);
+  assert.deepEqual(Object.keys(row).sort(), ["authenticatorApp", "email", "emailVerified", "id", "name", "organizationSuspended", "organizations", "status"]);
   assert.equal(row.status, "active");
   assert.equal(row.authenticatorApp, true);
   assert.ok(!/passwordHash|scrypt|argon|totp_secret|recovery/i.test(JSON.stringify(all.body)), "no password hash, key or recovery code");

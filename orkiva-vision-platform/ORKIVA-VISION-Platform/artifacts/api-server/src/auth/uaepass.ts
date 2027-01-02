@@ -1,4 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { purposeKey } from "../security/purpose-key";
 import type { Request, Response } from "express";
 import { logger } from "../lib/logger";
 import { recordStore } from "../marketplace/records";
@@ -49,7 +50,7 @@ function secret() {
   if (!value) throw new Error("ORKIVA_SESSION_SECRET is required for UAE PASS state protection");
   return value;
 }
-const sign = (payload: string) => createHmac("sha256", secret()).update(`uaepass:${payload}`).digest("base64url");
+const sign = (payload: string) => createHmac("sha256", purposeKey(secret(), "uaepass-state")).update(`uaepass:${payload}`).digest("base64url");
 function issueState(locale: "en" | "ar"): string {
   const payload = Buffer.from(JSON.stringify({ n: randomBytes(24).toString("base64url"), t: Date.now(), l: locale })).toString("base64url");
   return `${payload}.${sign(payload)}`;

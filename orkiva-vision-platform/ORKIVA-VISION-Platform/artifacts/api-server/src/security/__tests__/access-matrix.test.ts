@@ -138,6 +138,7 @@ const rows: Row[] = [
   { why: "country settings", method: "PATCH", path: () => "/api/market/admin/countries/AE", body: () => ({ vatPercent: 5 }), allow: ["superAdmin"], prove: undefined },
   { why: "every account", method: "GET", path: () => "/api/admin/accounts", allow: ["superAdmin"] },
   { why: "suspending an account", method: "POST", path: () => "/api/admin/accounts/suspend", body: () => ({ email: "nobody@synthetic.example" }), allow: ["superAdmin"], prove: undefined },
+  { why: "suspending a company", method: "POST", path: () => "/api/admin/organizations/suspend", body: () => ({ organizationId: "org-nobody", suspended: true, reason: "Synthetic reason" }), allow: ["superAdmin"], prove: undefined },
   { why: "inviting a government reviewer", method: "POST", path: () => "/api/auth/invitations", body: () => ({ kind: "regulator", email: "new-reviewer@synthetic.example", name: "New Reviewer", organizationName: "Synthetic office" }), allow: ["superAdmin"] },
   { why: "the sign-in rule for everyone", method: "PUT", path: () => "/api/auth/signin-policy", body: () => ({ everyone: false }), allow: ["superAdmin"] },
   { why: "the security record", method: "GET", path: () => "/api/security/events", allow: ["superAdmin"] },

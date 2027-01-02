@@ -14,6 +14,7 @@ import { listSecurityEvents } from "../security/events";
 import { emailCanSend, smtpConfigured } from "../email/mailer";
 import { logger } from "../lib/logger";
 import { GovernanceError, logAction } from "../governance/service";
+import { setOrganizationSuspended } from "../marketplace/company-suspension";
 import { officeFor, readCountries, recordRegulator } from "../marketplace/regulators";
 import { requireHumanCheck } from "../security/human-check";
 import { approveDeletionRequest, ErasureError, listDeletionRequests } from "../privacy/erasure";
@@ -224,6 +225,16 @@ for (const [path, suspended] of [["/admin/accounts/suspend", true], ["/admin/acc
     try { return res.json({ account: await setAccountSuspended(session, req.body ?? {}, suspended) }); } catch (error) { return fail(res, error); }
   });
 }
+
+/** Suspends a whole company, with a reason, or lifts it: { organizationId, suspended, reason }. Super Admin only. */
+router.post("/admin/organizations/suspend", async (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return;
+  if (spaceOf(session) !== "team" || !isSuperAdmin(session))
+    return res.status(403).json({ error: "Only an ORKIVA Super Admin can suspend a company or lift it.", code: "ROLE_FORBIDDEN" });
+  if (overLimit(`suspend:${session.sub}`, 60, HOUR)) return limited(res, 60);
+  try { return res.json({ organization: await setOrganizationSuspended(session, req.body ?? {}) }); } catch (error) { return fail(res, error); }
+});
 
 /**
  * Deletion requests, for an ORKIVA Super Admin: each request's dates and status (account numbers only).

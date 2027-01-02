@@ -1,4 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { organizationSuspended } from "../auth/organizations";
 import type { SessionClaims } from "../auth/session";
 import { clean, GovernanceError, logAction } from "../governance/service";
 import { recordStore, withLock, type StoredRecord } from "./records";
@@ -102,6 +103,7 @@ export async function authenticatePartner(header: string | undefined): Promise<S
   const given = Buffer.from(hashKey(match[3]!), "hex");
   const stored = Buffer.from(row.data.keyHash, "hex");
   if (given.length !== stored.length || !timingSafeEqual(given, stored)) return null;
+  if (await organizationSuspended(row.data.billingOrganizationId)) return null;
   const now = new Date();
   // Note use at most once an hour, so a busy partner doesn't write on every call.
   if (!row.data.lastUsedAt || now.getTime() - Date.parse(row.data.lastUsedAt) > 3_600_000) {

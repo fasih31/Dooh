@@ -47,7 +47,7 @@ test("an ad changed after it was signed off is signed off again before the revie
 });
 
 test("the ORKIVA team's check runs again too", async () => {
-  await createWorkflow(team, { name: "Second look", trigger: "ad_sent", conditions: [], actions: [{ kind: "require_approval", steps: [{ kind: "managers" }] }], enabled: true });
+  await createWorkflow(team, { name: "Second look", trigger: "ad_sent", conditions: [], actions: [{ kind: "require_approval", steps: [{ kind: "member", memberId: team.sub }] }], enabled: true });
   const sent = await send(await listed());
   const sign = async () => decideSignoff(team, (await mySignoffs(team)).mine[0]!.id, { decision: "approve" });
   await sign();

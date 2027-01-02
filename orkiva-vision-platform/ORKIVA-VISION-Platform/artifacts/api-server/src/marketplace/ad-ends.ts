@@ -1,3 +1,4 @@
+import { suspendedOrganizations } from "../auth/organizations";
 import type { SessionClaims } from "../auth/session";
 import { clean, logAction, permitCover } from "../governance/service";
 import { notifyScreens } from "../governance/events";
@@ -9,7 +10,7 @@ import { dayStart } from "./availability";
 import { cancelBooking, endBookingEarly, type Invoice } from "./commerce";
 import { countryOr } from "./countries";
 import { cancelInstalls } from "./installs";
-import { notifyNotPaidInTime, notifyPermitEnded, notifyPulled } from "./notify";
+import { notifyNotPaidInTime, notifyPulled, notifyScreensStopped } from "./notify";
 import { openPulledRefund } from "./refunds";
 import { recordStore, type StoredRecord, withLock } from "./records";
 import type { Submission } from "./submissions";
@@ -158,12 +159,13 @@ async function endUnpaid(invoiceId: string, submissionId: string | null, at: Dat
   });
 }
 
-/** A permit taken back by mistake and accepted again within the hour changes nothing for the ads on the screen. */
+type StopCause = "ended" | "taken_back" | "owner";
+/** A permit taken back, or an owner suspended, by mistake and put right within the hour changes nothing for the ads on the screen. */
 const TAKEN_BACK_WAIT_MS = 3_600_000;
 
 /**
- * Runs every hour: for each paid ad still booked on a screen whose permit has ended or was taken back, the days after
- * that moment stop earning and a refund request opens for them, the way it does for an ad the reviewer takes off.
+ * Runs every hour: for each paid ad still booked on a screen whose permit has ended or was taken back, or whose owner
+ * is suspended, the days after that moment stop earning and a refund request opens for them, the way it does for an ad the reviewer takes off.
  * A renewal counts once it is accepted; until then the last accepted permit decides. Running it again changes nothing.
  */
 export async function runPermitEndSweep(at = new Date()): Promise<{ stopped: number }> {
@@ -171,27 +173,36 @@ export async function runPermitEndSweep(at = new Date()): Promise<{ stopped: num
   let stopped = 0;
   const bills = await records.list<Invoice>("invoice", { statuses: ["paid"], endsAfter: new Date(at.getTime() - 7 * DAY).toISOString(), limit: "all" });
   if (!bills.length) return { stopped };
+  const suspended = await suspendedOrganizations();
   const screens = await governanceStore().getScreens(bills.flatMap((bill) => bill.data.lines.map((line) => line.screenId)));
   for (const bill of bills) {
-    const ends = new Map<string, { until: number; withdrawn: boolean; lines: Invoice["lines"] }>();
+    const ends = new Map<string, { until: number; cause: StopCause; lines: Invoice["lines"] }>();
     for (const line of bill.data.lines) {
       const screen = screens.get(line.screenId);
-      const cover = screen && !bill.data.paused?.[line.screenId] ? permitCover(screen) : null;
-      if (!cover || cover.until >= Date.parse(bill.data.to) || cover.until > at.getTime() - (cover.withdrawn ? TAKEN_BACK_WAIT_MS : 0)) continue;
-      const key = `${cover.until}:${cover.withdrawn}`;
-      const group = ends.get(key) ?? { until: cover.until, withdrawn: cover.withdrawn, lines: [] };
+      if (!screen || bill.data.paused?.[line.screenId]) continue;
+      const cover = permitCover(screen);
+      const owner = suspended.get(screen.ownerOrganizationId);
+      const causes: Array<{ until: number; cause: StopCause }> = [
+        ...(cover ? [{ until: cover.until, cause: cover.withdrawn ? "taken_back" as const : "ended" as const }] : []),
+        ...(owner ? [{ until: Date.parse(owner.at), cause: "owner" as const }] : []),
+      ];
+      // The first thing that stopped the screen, once it is sure.
+      const stop = causes.filter((c) => c.until < Date.parse(bill.data.to) && c.until <= at.getTime() - (c.cause === "ended" ? 0 : TAKEN_BACK_WAIT_MS)).sort((a, b) => a.until - b.until)[0];
+      if (!stop) continue;
+      const key = `${stop.until}:${stop.cause}`;
+      const group = ends.get(key) ?? { ...stop, lines: [] };
       group.lines.push(line);
       ends.set(key, group);
     }
-    for (const { until, withdrawn, lines } of ends.values()) {
+    for (const { until, cause, lines } of ends.values()) {
       const names = lines.map((line) => line.screenName).join(", ");
-      const reason = withdrawn ? `The permit was taken back for ${names}` : `The permit ended for ${names}`;
+      const reason = cause === "taken_back" ? `The permit was taken back for ${names}` : cause === "ended" ? `The permit ended for ${names}` : `No longer available: ${names}`;
       try {
-        const request = await openPulledRefund(SWEEP, bill.id, { at: new Date(until).toISOString(), reason: reason.slice(0, 300), screenIds: lines.map((line) => line.screenId), why: "permit" });
+        const request = await openPulledRefund(SWEEP, bill.id, { at: new Date(until).toISOString(), reason: reason.slice(0, 300), screenIds: lines.map((line) => line.screenId), why: cause === "owner" ? "unavailable" : "permit" });
         if (!request) continue;
         stopped += lines.length;
         notifyScreens(lines.map((line) => line.screenId), { type: "manifest", at: at.toISOString() });
-        await afterSave("permit ended email", () => notifyPermitEnded(bill, lines));
+        await afterSave("screen stopped email", () => notifyScreensStopped(bill, lines));
       } catch (error) { logger.warn({ event: "ads.permit_end_failed", err: error }, "An ad on a screen whose permit ended could not be settled"); }
     }
   }

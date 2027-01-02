@@ -277,9 +277,9 @@ export const emails = {
       { button: "See your bookings", href: `${siteUrl()}/earnings` },
     ]);
   },
-  permitEnded(to: string, title: string, screens: string[]) {
+  screensStopped(to: string, title: string, screens: string[]) {
     return render(to, `Stopped on ${screens.length === 1 ? "one screen" : `${screens.length} screens`}: ${oneLine(title, 80)}`, [
-      { text: `"${oneLine(title, 80)}" stopped on the ${screens.length === 1 ? "screen" : "screens"} below because the screen's permit is no longer valid. It keeps playing on your other screens.` },
+      { text: `"${oneLine(title, 80)}" stopped on the ${screens.length === 1 ? "screen" : "screens"} below, because ${screens.length === 1 ? "it" : "they"} can't show ads any more. It keeps playing on your other screens.` },
       { rows: [["Screens", screens.join(", ").slice(0, 300)]] },
       { text: "We asked the ORKIVA team to refund the days that don't play. They check it and email you." },
       { button: "See your bills", href: `${siteUrl()}/billing` },

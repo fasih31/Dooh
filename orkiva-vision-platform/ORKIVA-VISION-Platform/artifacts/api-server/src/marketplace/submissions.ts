@@ -3,6 +3,7 @@ import { sampleOwners } from "./sample-screens";
 import { createHash, randomBytes } from "node:crypto";
 import { adChanges, type AdSnapshot, type FixOf } from "./what-changed";
 import { requireCompanyCheck } from "./company-checks";
+import { suspendedOrganizations } from "../auth/organizations";
 import type { SessionClaims } from "../auth/session";
 import { aiConfigured, guardFor } from "../ai/gateway";
 import { guardContextOf, guardInput } from "../ai/guard";
@@ -151,9 +152,10 @@ export async function bookableScreens(query?: unknown) {
   const media = await screenMediaMap();
   const screens = await governanceStore().listScreens();
   const samples = await sampleOwners(screens);
+  const suspended = await suspendedOrganizations();
   const rows = await Promise.all(screens
     // A country switched off (Admin settings, Countries) takes no new bookings, so its screens aren't offered.
-    .filter((screen) => permitStatus(screen, now) === "valid" && listings.has(screen.id) && !listings.get(screen.id)!.paused && matchesPlace(query, screen)
+    .filter((screen) => permitStatus(screen, now) === "valid" && !suspended.has(screen.ownerOrganizationId) && listings.has(screen.id) && !listings.get(screen.id)!.paused && matchesPlace(query, screen)
       && countrySettings(countryOr(listings.get(screen.id)!.country ?? screen.country))?.status !== "off")
     .map(async (screen) => {
       const listing = listings.get(screen.id)!;

@@ -1,6 +1,7 @@
 import { notifyScreens } from "../governance/events";
 import { createHash, randomBytes } from "node:crypto";
 import { readNearby, type NearbyTag } from "./places";
+import { organizationSuspended, suspendedOrganizations } from "../auth/organizations";
 import type { SessionClaims } from "../auth/session";
 import { authorizePayment, transferSettlement } from "../integrations/payment-provider";
 import { governanceStore, type ScreenRecord } from "../governance/store";
@@ -493,12 +494,13 @@ export type QuoteData = {
   blocks: Awaited<ReturnType<typeof activeBlocks>>;
   commission: Awaited<ReturnType<typeof commissionSettings>>;
   counts: CountedDays;
+  suspended: Awaited<ReturnType<typeof suspendedOrganizations>>;
 };
 export async function quoteData(screenIds: string[]): Promise<QuoteData> {
-  const [screens, listings, active, blocks, commission, counts] = await Promise.all([
-    governanceStore().getScreens(screenIds), recordStore().getMany<Listing>("listing", screenIds), activeBookings(), activeBlocks(), commissionSettings(), loadCounts(now(), screenIds),
+  const [screens, listings, active, blocks, commission, counts, suspended] = await Promise.all([
+    governanceStore().getScreens(screenIds), recordStore().getMany<Listing>("listing", screenIds), activeBookings(), activeBlocks(), commissionSettings(), loadCounts(now(), screenIds), suspendedOrganizations(),
   ]);
-  return { screens, listings, active, blocks, commission, counts };
+  return { screens, listings, active, blocks, commission, counts, suspended };
 }
 
 /** How many ads are already booked on each screen for those dates. */
@@ -568,7 +570,7 @@ export async function bookingStart(screenIds: string[], wanted: Date, at = now()
 
 /** Prices the booking and checks every screen is listed, open and has a free slot for those dates. */
 export async function quoteBooking(screenIds: string[], from: Date, to: Date, dailyHours?: DailyHours, brandOrganizationId?: string, data?: QuoteData): Promise<Quote> {
-  const { screens, listings, active, blocks, commission, counts } = data ?? await quoteData(screenIds);
+  const { screens, listings, active, blocks, commission, counts, suspended } = data ?? await quoteData(screenIds);
   // A part day counts as a whole day, but a few seconds over (clock drift between the two dates) doesn't.
   const days = Math.max(1, Math.ceil((to.getTime() - from.getTime() - 60_000) / DAY));
   const dayShare = Math.max(0.25, Math.min(1, hoursOf(dailyHours) / 24));
@@ -581,7 +583,7 @@ export async function quoteBooking(screenIds: string[], from: Date, to: Date, da
     refusePastPermit(screen, to);
     const listing = listings.get(id)?.data;
     if (!listing) throw new GovernanceError(422, "SCREEN_NOT_LISTED", `${screen.name} has no price yet, so it can't be booked`);
-    if (listing.paused) throw new GovernanceError(422, "SCREEN_PAUSED", `${screen.name} is not taking bookings right now`);
+    if (listing.paused || suspended.has(screen.ownerOrganizationId)) throw new GovernanceError(422, "SCREEN_PAUSED", `${screen.name} is not taking bookings right now`);
     const here = countryOr(listing.country);
     if (countrySettings(here)?.status === "off") throw new GovernanceError(422, "COUNTRY_CLOSED", `ORKIVA isn't taking bookings in ${COUNTRY_IN_TEXT[here]} right now`);
     if (country && here !== country) throw new GovernanceError(422, "MIXED_COUNTRIES", "Book screens in one country at a time. Each country has its own currency, VAT and ad review.");
@@ -1174,12 +1176,15 @@ export async function ownerEarnings(session: SessionClaims) {
   return earningsOf(session.organizationId);
 }
 
+const OWNER_SUSPENDED = () => new GovernanceError(409, "ORGANIZATION_SUSPENDED", "This company is suspended, so no payout can go to it. Lift the suspension first, or reject the payout.");
+
 export async function requestPayout(session: SessionClaims, input: Record<string, unknown>) {
   return withLock(`payouts:${session.organizationId}`, () => requestPayoutNow(session, input));
 }
 
 async function requestPayoutNow(session: SessionClaims, input: Record<string, unknown>) {
   if (spaceOf(session) !== "owners") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only screen owners ask for payouts");
+  if (await organizationSuspended(session.organizationId)) throw OWNER_SUSPENDED();
   await requireCompanyCheck(session, "owner");
   const { totals, currency } = await earningsOf(session.organizationId, typeof input.currency === "string" ? clean(input.currency, 3).toUpperCase() : undefined);
   const amount = input.amountAed === undefined ? totals.availableAed : round2(Number(input.amountAed));
@@ -1219,6 +1224,7 @@ async function decidePayoutNow(session: SessionClaims, id: string, input: Record
     await notifyPayout(rejected);
     return rejected;
   }
+  if (await organizationSuspended(found.data.ownerOrganizationId)) throw OWNER_SUSPENDED();
   // Money never goes to an account that just changed on one press: whoever sends it says that they checked with the owner.
   const accountNow = await payoutAccountTail(found.data.ownerOrganizationId);
   const changed = accountNeedsCheck(accountNow, found.data.account);
@@ -1273,6 +1279,7 @@ export async function marketMap(session: SessionClaims) {
   const media = await screenMediaMap();
   const samples = await sampleOwners(screens);
   // A government office sees only the screens in the countries it reviews, as on its other pages.
+  const suspended = await suspendedOrganizations();
   const seen = space === "government" ? await Promise.all(screens.map((screen) => seesScreen(session, screen))) : null;
   const rows = await Promise.all(screens
       .filter((_screen, index) => !seen || seen[index])
@@ -1282,7 +1289,7 @@ export async function marketMap(session: SessionClaims) {
         const listing = listings.get(screen.id) ?? null;
         const permit = permitStatus(screen, at);
         const taken = slotsTaken(active, screen.id, at, nextDay);
-        const bookable = Boolean(listing && !listing.paused && permit === "valid" && taken < listing.slots && countrySettings(countryOr(listing.country ?? screen.country))?.status !== "off");
+        const bookable = Boolean(listing && !listing.paused && !suspended.has(screen.ownerOrganizationId) && permit === "valid" && taken < listing.slots && countrySettings(countryOr(listing.country ?? screen.country))?.status !== "off");
         return {
           id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, owner: screen.ownerOrganizationName, ...arabicOf(screen),
           mine: screen.ownerOrganizationId === session.organizationId, sample: samples.has(screen.ownerOrganizationId),
@@ -1310,8 +1317,9 @@ export async function publicMarketScreens() {
   const counts = await loadCounts(at);
   const media = await screenMediaMap();
   const samples = await sampleOwners(screens);
+  const suspended = await suspendedOrganizations();
   const rows = await Promise.all(screens
-    .filter((screen) => { const listing = listings.get(screen.id); return Boolean(listing && !listing.paused && permitStatus(screen, at) === "valid"); })
+    .filter((screen) => { const listing = listings.get(screen.id); return Boolean(listing && !listing.paused && !suspended.has(screen.ownerOrganizationId) && permitStatus(screen, at) === "valid"); })
     .map(async (screen) => {
       const listing = listings.get(screen.id)!;
       const free = Math.max(0, listing.slots - slotsTaken(active, screen.id, at, nextDay));
