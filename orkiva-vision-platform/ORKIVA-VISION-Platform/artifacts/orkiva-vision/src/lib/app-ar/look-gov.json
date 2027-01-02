@@ -51,5 +51,15 @@
   "Find an area": "ابحث عن منطقة",
   "Areas found: {n}": "المناطق التي وُجدت: {n}",
   "Chosen: {areas}": "اخترت: {areas}",
-  "Earlier messages": "الرسائل السابقة"
+  "Earlier messages": "الرسائل السابقة",
+  "Ads played": "مرات عرض الإعلانات",
+  "Every one had an approval.": "كلها كانت بموافقة.",
+  "In this period": "في هذه المدة",
+  "Expired or missing: {n}": "منتهية أو ناقصة: {n}",
+  "Ending in 30 days: {n}": "تنتهي خلال 30 يومًا: {n}",
+  "Figures show here once screens are added.": "تظهر الأرقام هنا بعد إضافة الشاشات.",
+  "Try fewer letters.": "جرّب حروفًا أقل.",
+  "Without approval: {n}": "بلا موافقة: {n}",
+  "Show all {n} areas": "عرض كل المناطق ({n})",
+  "All figures in one table": "كل الأرقام في جدول واحد"
 }
