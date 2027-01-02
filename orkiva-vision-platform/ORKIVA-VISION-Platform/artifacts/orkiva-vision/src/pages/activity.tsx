@@ -2,10 +2,9 @@ import { useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { SecurityRecord } from '@/components/privacy-security';
 import { getActivity, type ActivityEntry } from '@/lib/governance-client';
-import { spaceOf, when } from '@/lib/market-client';
+import { when } from '@/lib/market-client';
 import { t } from '@/lib/site-lang';
-import { useWorkspace } from '@/lib/workspace-context';
-import { card, Loading, Page, Problem, quiet, useLoad } from '@/components/app-ui';
+import { card, Loading, Page, Problem, quiet, Segmented, useLoad } from '@/components/app-ui';
 
 /**
  * Activity: the real audit record in plain words. The server decides who sees what (the ORKIVA team,
@@ -113,45 +112,34 @@ const WORDS: Record<string, string> = {
 };
 const wordsFor = (action: string) => t(WORDS[action] ?? (action.startsWith('commission') ? 'Commission changed' : action.startsWith('einvoice.') ? 'E-invoice status updated' : 'A change was saved'));
 
-const INTRO = {
-  team: 'What people did on ORKIVA VISION, newest first.',
-  owners: 'What happened with your screens, bookings and money, newest first.',
-  brands: 'What happened with your ads, bookings and bills, newest first.',
-  government: 'What happened with ads and screens in your area, newest first.',
-} as const;
-
 export function ActivityPage() {
-  const { session } = useWorkspace();
-  const space = session ? spaceOf(session) : 'brands';
   const record = useLoad(getActivity);
   const [group, setGroup] = useState<'all' | Group>('all');
   const [busy, setBusy] = useState(false);
+  const [limit, setLimit] = useState(20);
   const all: ActivityEntry[] = record.data?.actions ?? [];
   const shown = group === 'all' ? all : all.filter((entry) => groupOf(entry.action) === group);
+  // Only the kinds that have something in them, so no choice leads to an empty list.
+  const kinds = GROUPS.filter(([id]) => id === 'all' || all.some((entry) => groupOf(entry.action) === id));
   const refresh = async () => { setBusy(true); await record.refresh(); setBusy(false); };
-  return <Page testId="activity-page" title={t('Activity')} intro={t(INTRO[space])}>
-    <section className={card}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="group" aria-label={t('Show')} className="flex flex-wrap gap-2">
-          {all.length > 0 && GROUPS.map(([id, name]) => <button key={id} type="button" aria-pressed={group === id} data-testid={`button-filter-activity-${id}`} onClick={() => setGroup(id)}
-            className={`min-h-[44px] rounded-lg border px-3 text-[14px] font-medium ${group === id ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground hover:bg-muted'}`}>{t(name)}</button>)}
-        </div>
-        <button type="button" className={quiet} disabled={busy} data-testid="button-refresh-activity" onClick={() => void refresh()}><RefreshCw size={15} className={busy ? 'animate-spin' : ''} /> {t('Refresh')}</button>
-      </div>
-      <div className="mt-4"><Problem text={t(record.error)} onRetry={record.refresh} /></div>
-      {!record.data ? (record.error ? null : <Loading />) : shown.length === 0
-        ? <p data-testid="empty-activity" className="py-8 text-center text-[14px] text-muted-foreground">{all.length ? t('Nothing of this kind yet.') : t('Nothing has happened yet. Bookings, approvals, permits and payments show here as they happen.')}</p>
+  return <Page testId="activity-page" title={t('Activity')} actions={<button type="button" className={quiet} disabled={busy} data-testid="button-refresh-activity" onClick={() => void refresh()}><RefreshCw size={14} className={busy ? 'animate-spin' : ''} aria-hidden /> {t('Refresh')}</button>}>
+    <div className="space-y-3">
+      {kinds.length > 2 && <Segmented<'all' | Group> name={t('Show')} value={group} options={kinds.map(([id, name]) => [id, t(name)] as const)} onChange={setGroup} testId="button-filter-activity" />}
+      <Problem text={t(record.error)} onRetry={record.refresh} />
+      {!record.data ? (record.error ? null : <Loading />) : <section className={`${card} !py-1`}>{shown.length === 0
+        ? <p data-testid="empty-activity" className="py-6 text-center text-[14px] text-muted-foreground">{all.length ? t('Nothing of this kind yet.') : t('Nothing has happened yet. Bookings, approvals, permits and payments show here as they happen.')}</p>
         : <ul className="divide-y divide-border" data-testid="activity-list">
-          {shown.map((entry) => <li key={entry.id} className="flex flex-col gap-0.5 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+          {shown.slice(0, limit).map((entry) => <li key={entry.id} className="flex flex-col gap-0.5 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
             <div className="min-w-0">
               <div className="text-[14px] font-medium">{wordsFor(entry.action)}{entry.about && <span className="font-normal text-foreground/80 [overflow-wrap:anywhere]">: <bdi>{t(entry.about)}</bdi></span>}</div>
               <div className="text-[13px] text-muted-foreground"><bdi>{entry.who}</bdi></div>
             </div>
             <time dateTime={entry.at} className="shrink-0 text-[13px] text-muted-foreground">{when(entry.at)}</time>
           </li>)}
-        </ul>}
-      {all.length >= 200 && <p className="mt-3 text-[13px] text-muted-foreground">{t('Showing the latest 200.')}</p>}
-    </section>
+        </ul>}</section>}
+      {shown.length > limit ? <button type="button" className={quiet} onClick={() => setLimit(limit + 50)} data-testid="button-activity-more">{t('Show more')}</button>
+        : all.length >= 200 && <p className="text-[13px] text-muted-foreground">{t('Showing the latest 200.')}</p>}
+    </div>
     <SecurityRecord />
   </Page>;
 }
