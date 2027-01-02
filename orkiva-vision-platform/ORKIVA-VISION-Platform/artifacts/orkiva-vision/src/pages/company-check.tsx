@@ -1,10 +1,13 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { AlertTriangle, CheckCircle2, FileText, XCircle } from 'lucide-react';
 import {
   COUNTRIES, spaceOf, companyCheckFileUrl, countryName, decideCompanyCheck, listCompanyChecks, myCompanyCheck, readCompanyDocument, saveCompanyCheckSettings, sendCompanyCheck,
   type CompanyCheck, type CompanyCheckStatus, type Country, type MyCompanyCheck,
 } from '@/lib/market-client';
 import { button, card, danger, field, label, Loading, primary, Problem, quiet, Section, useLoad } from '@/components/app-ui';
+import { Row, Rows, SearchBox, Tile } from '@/components/rows';
+import { SidePanel } from '@/components/side-panel';
+import { THINGS } from '@/lib/kinds';
 import { counted } from '@/lib/counted';
 import { useWorkspace } from '@/lib/workspace-context';
 import { t, tf } from '@/lib/site-lang';
@@ -27,7 +30,7 @@ const tone = (status: CompanyCheckStatus) => status === 'verified' ? 'bg-emerald
   : status === 'waiting' ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400' : 'bg-destructive/10 text-destructive';
 
 function StatusPill({ status }: { status: CompanyCheckStatus }) {
-  return <span className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${tone(status)}`}>{t(statusWords[status])}</span>;
+  return <span className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] font-semibold ${tone(status)}`}>{t(statusWords[status])}</span>;
 }
 
 function readFile(file: File): Promise<{ name: string; mimeType: string; dataBase64: string }> {
@@ -43,7 +46,7 @@ function readFile(file: File): Promise<{ name: string; mimeType: string; dataBas
 
 function Checks({ check }: { check: CompanyCheck }) {
   return <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
-    {check.checks.map((c) => <li key={c.name} className="flex gap-2 text-[14px]">
+    {check.checks.map((c) => <li key={c.name} className="flex gap-2 text-[15px]">
       {c.passed ? <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-600" /> : c.blocking ? <XCircle size={15} className="mt-0.5 shrink-0 text-destructive" /> : <AlertTriangle size={15} className="mt-0.5 shrink-0 text-amber-600" />}
       <span><span className="font-medium">{c.name}</span><span className="block text-[13px] text-muted-foreground">{c.detail}</span></span>
     </li>)}
@@ -66,9 +69,9 @@ function MyCompanyCheckCard({ onChanged }: { onChanged?: () => unknown }) {
   const waiting = view.status === 'waiting' && view.check;
   if (!editing) {
     // One calm row until someone has something to send.
-    const row = (text: string, action: string, strong?: boolean, more?: ReactNode) => <section className={`${card} text-[14px]`} data-testid="company-check">
+    const row = (text: string, action: string, strong?: boolean, more?: ReactNode) => <section className={`${card} text-[15px]`} data-testid="company-check">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 flex-1 basis-[220px]"><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">{t('Company check')}</h3><StatusPill status={view.status} /></div>{text && <p className="mt-1 text-muted-foreground">{text}</p>}</div>
+        <div className="min-w-0 flex-1 basis-[220px]"><div className="flex flex-wrap items-center gap-2"><h3 className="text-[16px] font-semibold">{t('Company check')}</h3><StatusPill status={view.status} /></div>{text && <p className="mt-1 text-muted-foreground">{text}</p>}</div>
         <button type="button" className={strong ? primary : quiet} onClick={() => setEditing(true)} data-testid="button-company-renew">{action}</button>
       </div>{more}
     </section>;
@@ -127,9 +130,9 @@ function CompanyCheckForm({ view, onDone, onCancel }: { view: MyCompanyCheck; on
   };
 
   return <form className={card} onSubmit={send} data-testid="company-check-form">
-    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-[14px] font-semibold">{t('Verify your company')}</h3><StatusPill status={view.status} /></div>
-    {view.status === 'refused' && previous?.decision && <p className="mt-2 rounded-lg bg-destructive/10 px-3 py-2 text-[14px]"><b>{t("The team couldn't accept it.")}</b> {previous.decision.note}</p>}
-    {view.status === 'expired' && <p className="mt-2 rounded-lg bg-destructive/10 px-3 py-2 text-[14px]"><b>{tf('Your document ended on {date}.', { date: previous?.expiresOn ? dayText(previous.expiresOn) : '' })}</b> {t('Send the renewed one.')}</p>}
+    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-[18px] font-semibold tracking-[-.015em]">{t('Verify your company')}</h3><StatusPill status={view.status} /></div>
+    {view.status === 'refused' && previous?.decision && <p className="mt-2 rounded-lg bg-destructive/10 px-3 py-2 text-[15px]"><b>{t("The team couldn't accept it.")}</b> {previous.decision.note}</p>}
+    {view.status === 'expired' && <p className="mt-2 rounded-lg bg-destructive/10 px-3 py-2 text-[15px]"><b>{tf('Your document ended on {date}.', { date: previous?.expiresOn ? dayText(previous.expiresOn) : '' })}</b> {t('Send the renewed one.')}</p>}
     <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 [&>label]:min-w-0">
       <label><span className={label}>{t('Issued in')}</span>
         <select className={field} value={country} onChange={(e) => setCountry(e.target.value as Country)} data-testid="company-country">
@@ -146,6 +149,8 @@ function CompanyCheckForm({ view, onDone, onCancel }: { view: MyCompanyCheck; on
           <span aria-hidden className="mt-[3px] h-2 w-2 shrink-0 rounded-full bg-primary" />{reading ? t('Reading the document…') : readNote}
         </span>}
         {!file && !reading && !readNote && <span className="mt-1.5 block text-[13px] text-muted-foreground" data-testid="company-file-hint">{t('Add it first. We read it and fill in what we can.')}</span>}</label>
+      {/* The rest opens once the document is there, with what could be read already filled in. */}
+      {file && !reading && <>
       <label><span className={label}>{t('Registered company name')}</span><input className={field} value={legalName} onChange={(e) => setLegalName(e.target.value)} maxLength={120} required autoComplete="organization" data-testid="company-legal-name" /></label>
       <label><span className={label}>{tf('{document} number', { document: t(docs.document) })}</span><input className={field} value={number} onChange={(e) => setNumber(e.target.value)} maxLength={30} required placeholder={t(docs.numberHint)} inputMode={country === 'SA' ? 'numeric' : 'text'} data-testid="company-number" /></label>
       <label><span className={label}>{t('Issued by')}</span>
@@ -155,23 +160,27 @@ function CompanyCheckForm({ view, onDone, onCancel }: { view: MyCompanyCheck; on
       {/* The tax number is checked against the rule set for the country under Admin settings, Countries. */}
       <label><span className={label}>{tf('{label} (optional)', { label: t(docs.taxIdLabel ?? 'Tax number') })}</span><input className={field} value={taxNumber} onChange={(e) => setTaxNumber(e.target.value)} maxLength={30} inputMode="numeric" placeholder={docs.taxIdHint ? t(docs.taxIdHint) : undefined} data-testid="company-tax-number" /></label>
       <label><span className={label}>{t('Valid until')}</span><input className={field} type="date" value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} required data-testid="company-expires" /></label>
+      </>}
     </div>
     <p className="mt-2 text-[13px] text-muted-foreground">{tf('PDF or photo, up to 8 MB. Only the ORKIVA team sees it. Issued in {country}.', { country: t(countryName(country)) })}</p>
     <Problem text={problem} />
     <div className="mt-4 flex flex-wrap gap-2">
-      <button className={primary} disabled={busy} data-testid="button-company-send">{busy ? t('Sending…') : t('Send for checking')}</button>
+      <button className={primary} disabled={busy || !file || reading} data-testid="button-company-send">{busy ? t('Sending…') : t('Send for checking')}</button>
       {onCancel && <button type="button" className={quiet} disabled={busy} onClick={onCancel}>{t('Not now')}</button>}
     </div>
   </form>;
 }
 
-/** For the ORKIVA team on the admin page: open each document, then verify or refuse it. */
+const FIRST_DECIDED = 5;
+/** For the ORKIVA team on the admin page: who waits, one row each. A row opens the document beside its checks, to verify or refuse it. */
 export function CompanyChecksPanel() {
   const loaded = useLoad(() => listCompanyChecks());
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState('');
   const [problem, setProblem] = useState('');
-  const [showAll, setShowAll] = useState(false);
+  const [openId, setOpenId] = useState('');
+  const [all, setAll] = useState(false);
+  const [search, setSearch] = useState('');
   // Refusing asks for a note and once more before it goes, like the other review queues.
   const [needNote, setNeedNote] = useState('');
   const [confirmRefuse, setConfirmRefuse] = useState('');
@@ -180,74 +189,101 @@ export function CompanyChecksPanel() {
   // Who needs a check is a rule for every company, so a tap asks first and then says that it was saved.
   const [askRule, setAskRule] = useState<{ key: 'brandsBeforeAd' | 'ownersBeforePayout'; on: boolean } | null>(null);
   const [ruleSaved, setRuleSaved] = useState(false);
+  const body = useRef<HTMLDivElement>(null);
+  // Only the document asked for last is shown, so a slow one never appears under the next company's name.
+  const asked = useRef('');
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
   if (!loaded.data) return loaded.error ? <Problem text={loaded.error} onRetry={loaded.refresh} /> : <Loading />;
   const { checks, settings, off } = loaded.data;
   // The server says who may switch the checks on or off (a Super Admin); everyone else sees the settings read-only.
   const canChangeSettings = loaded.data.canChangeSettings === true;
   const waiting = checks.filter((c) => c.status === 'waiting');
-  const shown = showAll ? checks : waiting;
+  const decidedOnes = checks.filter((c) => c.status !== 'waiting');
+  const wanted = search.trim().toLowerCase();
+  const found = wanted ? decidedOnes.filter(({ check }) => [check.organizationName, check.legalName, check.number].some((text) => text.toLowerCase().includes(wanted))) : decidedOnes;
+  const shown = all || wanted ? found : decidedOnes.slice(0, FIRST_DECIDED);
+  const opened = checks.find((c) => c.organizationId === openId);
 
   const act = async (id: string, work: () => Promise<unknown>) => {
     setBusy(id); setProblem('');
     try { await work(); await loaded.refresh(); } catch (error) { setProblem(errorText(error)); } finally { setBusy(''); }
   };
   const open = async (id: string, mime: string) => {
-    if (preview?.id === id) { setPreview(null); return; }
-    try { setPreview({ id, url: await companyCheckFileUrl(id), mime }); } catch (error) { setProblem(errorText(error)); }
+    if (preview?.id === id) { asked.current = ''; setPreview(null); return; }
+    asked.current = id;
+    try { const url = await companyCheckFileUrl(id); if (asked.current === id) setPreview({ id, url, mime }); else URL.revokeObjectURL(url); } catch (error) { if (asked.current === id) setProblem(errorText(error)); }
   };
-  // After a decision the next company comes into view with its document open, so the team never goes back to the list.
+  /** Opens one company with its document already showing. */
+  const show = (row: (typeof checks)[number]) => {
+    setProblem(''); setNeedNote(''); setConfirmRefuse(''); setOpenId(row.organizationId);
+    if (row.check.file.size > 0) void open(row.organizationId, row.check.file.mimeType);
+  };
+  const close = () => { asked.current = ''; setOpenId(''); setPreview(null); setProblem(''); setNeedNote(''); setConfirmRefuse(''); };
+  // After a decision the next company opens with its document, so the team never goes back to the list.
   const decided = async (id: string, decision: 'verify' | 'refuse') => {
-    const next = waiting[waiting.findIndex((c) => c.organizationId === id) + 1];
+    const next = waiting[waiting.findIndex((c) => c.organizationId === id) + 1] ?? waiting.find((c) => c.organizationId !== id);
+    const name = waiting.find((c) => c.organizationId === id)?.check.organizationName ?? '';
     setDone(''); setBusy(id); setProblem('');
     try { await decideCompanyCheck(id, decision, notes[id] ?? ''); await loaded.refresh(); }
     catch (error) { setProblem(errorText(error)); return; } finally { setBusy(''); }
     const left = waiting.length - 1;
-    setDone(`${decision === 'verify' ? t('Verified.') : t('Refused.')} ${left <= 0 ? t('Nothing else is waiting.') : counted(left, { one: '1 company left.', two: '2 companies left.', few: '{n} companies left, 3 to 10', many: '{n} companies left.' })}`);
-    if (next) {
-      if (next.check.file.size > 0) void open(next.organizationId, next.check.file.mimeType);
-      window.requestAnimationFrame(() => document.querySelector(`[data-testid="company-check-${next.organizationId}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
-    }
+    setDone(`${name}: ${decision === 'verify' ? t('Verified.') : t('Refused.')} ${left <= 0 ? t('Nothing else is waiting.') : counted(left, { one: '1 company left.', two: '2 companies left.', few: '{n} companies left, 3 to 10', many: '{n} companies left.' })}`);
+    if (next) { show(next); window.setTimeout(() => body.current?.scrollIntoView({ block: 'start' }), 0); }
   };
+  const said = done && <p className="rounded-lg bg-emerald-500/10 px-4 py-3 text-[15px] font-medium text-emerald-800 dark:text-emerald-300" role="status" data-testid="company-check-done">{done}</p>;
+  const row = (c: (typeof checks)[number]) => <Row key={c.organizationId} lead={<Tile kind={THINGS.company} />} title={c.check.organizationName} line={`${c.check.kind === 'brand' ? t('Brand') : t('Screen owner')} · ${t(countryName(c.check.country))}`}
+    end={c.status === 'waiting' ? undefined : <StatusPill status={c.status} />} onClick={() => { setDone(''); show(c); }} opens="dialog" testId={`company-check-${c.organizationId}`} />;
 
   return <div className="space-y-6 sm:space-y-8" data-testid="company-checks">
-    <Section title={tf('Waiting for a decision ({n})', { n: waiting.length })}
-      action={checks.length > waiting.length ? <button type="button" className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-primary hover:underline sm:min-h-0" onClick={() => setShowAll(!showAll)}>{showAll ? t('Show waiting only') : tf('Show all {n}', { n: checks.length })}</button> : undefined}>
-    {done && <p className="rounded-lg bg-emerald-500/10 px-4 py-3 text-[14px] font-medium text-emerald-800 dark:text-emerald-300" role="status" data-testid="company-check-done">{done}</p>}
-    <Problem text={problem} />
-    {shown.length === 0 ? <p className="text-[14px] text-muted-foreground">{t('Nothing waiting.')}</p> : <ul className="divide-y divide-border rounded-xl border border-card-border bg-card">
-      {shown.map(({ organizationId: id, status, check }) => <li key={id} className="scroll-mt-24 p-4 text-[14px] sm:px-5" data-testid={`company-check-${id}`}>
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <b>{check.organizationName}</b>
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">{check.kind === 'brand' ? t('Brand') : t('Screen owner')} · {t(countryName(check.country))} <StatusPill status={status} /></span>
-        </div>
-        <div className="mt-1">{check.legalName} · {check.country === 'AE' ? t('Trade licence') : t('Commercial registration')} <b>{check.number}</b> · {check.authority} · {tf('valid until {date}', { date: dayText(check.expiresOn) })}</div>
-        <div className="mt-1 text-[13px] text-muted-foreground">{tf('Sent by {name}', { name: check.sentBy.name })}{check.decision ? ` · ${status === 'verified' ? tf('Verified by {name}', { name: check.decision.by }) : tf('Refused by {name}', { name: check.decision.by })}${check.decision.note ? `: ${check.decision.note}` : ''}` : ''}</div>
-        <Checks check={check} />
-        {check.file.size > 0 && <button className={`${quiet} mt-3`} onClick={() => void open(id, check.file.mimeType)} data-testid={`company-open-${id}`}><FileText size={14} /> {preview?.id === id ? t('Hide document') : t('Open document')}</button>}
-        {preview?.id === id && (preview.mime === 'application/pdf'
-          ? <iframe title={tf('{name} document', { name: check.organizationName })} src={preview.url} className="mt-3 h-[480px] w-full rounded-lg bg-white" />
-          : <img src={preview.url} alt={tf('{name} document', { name: check.organizationName })} className="mt-3 max-h-[480px] w-auto max-w-full rounded-lg" />)}
-        {preview?.id === id && <a href={preview.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-[13px] font-semibold text-primary">{t('Open full size in a new tab')}</a>}
-        {status === 'waiting' && <div className="mt-3 flex flex-wrap items-center gap-2">
-          <input aria-label={t('Note for the company (needed to refuse)')} className={`${field} basis-full sm:basis-auto sm:min-w-[220px] sm:flex-1`} placeholder={t('Note for the company')} value={notes[id] ?? ''} onChange={(e) => { setNotes({ ...notes, [id]: e.target.value }); if (needNote === id) setNeedNote(''); }} maxLength={500} aria-invalid={needNote === id || undefined} data-testid={`company-note-${id}`} />
-          {needNote === id && <p className="basis-full text-[13px] font-semibold text-destructive" role="alert">{t('Say why it is refused, so the company can send the right document')}</p>}
-          {confirmRefuse === id ? <div className="flex basis-full flex-wrap items-center gap-2 rounded-lg bg-destructive/10 p-3" role="alertdialog" aria-label={t('Refuse this company check?')}>
-            <span className="basis-full text-[14px]">{t('Refuse this company check? The company gets your note by email and can send it again.')}</span>
-            <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy === id} onClick={() => { setConfirmRefuse(''); void decided(id, 'refuse'); }} data-testid={`company-refuse-yes-${id}`}><XCircle size={14} aria-hidden /> {t('Refuse the check')}</button>
-            <button className={quiet} onClick={() => setConfirmRefuse('')}>{t('Cancel')}</button>
-          </div> : <>
-          <button className={waiting[0]?.organizationId === id ? primary : quiet} disabled={busy === id || check.checks.some((c) => c.blocking && !c.passed)} onClick={() => void decided(id, 'verify')} data-testid={`company-verify-${id}`}><CheckCircle2 size={14} aria-hidden /> {t('Verify')}</button>
-          <button className={danger} disabled={busy === id} onClick={() => { if (!(notes[id] ?? '').trim()) { setNeedNote(id); return; } setNeedNote(''); setConfirmRefuse(id); }} data-testid={`company-refuse-${id}`}><XCircle size={14} aria-hidden /> {t('Refuse')}</button>
-          </>}
-          {check.checks.some((c) => c.blocking && !c.passed) && <p className="basis-full text-[13px] text-muted-foreground">{t('Verify opens once every check marked with a red cross passes. Ask the company to send a corrected document.')}</p>}
-        </div>}
-      </li>)}
-    </ul>}
+    <Section title={tf('Waiting for a decision ({n})', { n: waiting.length })}>
+      {!opened && said}
+      {!opened && <Problem text={problem} />}
+      {waiting.length === 0 ? <p className="text-[15px] text-muted-foreground">{t('Nothing waiting.')}</p> : <Rows>{waiting.map(row)}</Rows>}
     </Section>
+    {decidedOnes.length > 0 && <Section title={t('Decided')} testId="company-checks-decided">
+      {decidedOnes.length > 20 && <SearchBox label={t('Find a company')} value={search} onChange={setSearch} found={tf('Companies found: {n}', { n: found.length })} testId="company-checks-search" />}
+      {found.length === 0 ? <p className="text-[15px] text-muted-foreground">{t('Nothing matches. Try a shorter word.')}</p> : <Rows>{shown.map(row)}</Rows>}
+      {!wanted && decidedOnes.length > FIRST_DECIDED && <button type="button" className={quiet} aria-expanded={all} onClick={() => setAll(!all)}>{all ? t('Show fewer') : tf('Show all {n}', { n: decidedOnes.length })}</button>}
+    </Section>}
+    {opened && (() => {
+      const { organizationId: id, status, check } = opened;
+      const blocked = check.checks.some((c) => c.blocking && !c.passed);
+      return <SidePanel testId="company-check-panel" title={check.organizationName} subtitle={`${check.kind === 'brand' ? t('Brand') : t('Screen owner')} · ${t(countryName(check.country))}`} onClose={close}
+        footer={status !== 'waiting' ? undefined : confirmRefuse === id ? <div className="flex flex-wrap items-center gap-2" role="alertdialog" aria-label={t('Refuse this company check?')}>
+          <span className="basis-full text-[15px] leading-6">{t('Refuse this company check? The company gets your note by email and can send it again.')}</span>
+          <button type="button" className={`${button} bg-destructive text-destructive-foreground`} disabled={busy === id} onClick={() => { setConfirmRefuse(''); void decided(id, 'refuse'); }} data-testid={`company-refuse-yes-${id}`}>{t('Refuse the check')}</button>
+          <button type="button" autoFocus className={quiet} onClick={() => setConfirmRefuse('')}>{t('Cancel')}</button>
+        </div> : <div className="space-y-3">
+          <input aria-label={t('Note for the company (needed to refuse)')} className={field} placeholder={t('Note for the company (needed to refuse)')} value={notes[id] ?? ''} onChange={(e) => { setNotes({ ...notes, [id]: e.target.value }); if (needNote === id) setNeedNote(''); }} maxLength={500} aria-invalid={needNote === id || undefined} data-testid={`company-note-${id}`} />
+          {needNote === id && <p className="text-[14px] font-semibold text-destructive" role="alert">{t('Say why it is refused, so the company can send the right document')}</p>}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={`${primary} flex-1 sm:flex-none sm:min-w-[160px]`} disabled={busy === id || blocked} onClick={() => void decided(id, 'verify')} data-testid={`company-verify-${id}`}>{t('Verify')}</button>
+            <button type="button" className={danger} disabled={busy === id} onClick={() => { if (!(notes[id] ?? '').trim()) { setNeedNote(id); return; } setNeedNote(''); setConfirmRefuse(id); }} data-testid={`company-refuse-${id}`}>{t('Refuse')}</button>
+          </div>
+        </div>}>
+        <div ref={body} className="space-y-5">
+          {said}
+          <Problem text={problem} />
+          <dl className="divide-y divide-border text-[16px]">{([
+            [t('Registered company name'), check.legalName], [check.country === 'AE' ? t('Trade licence') : t('Commercial registration'), <bdi key="n">{check.number}</bdi>], [t('Issued by'), check.authority],
+            [t('Valid until'), dayText(check.expiresOn)], [t('Sent by'), check.sentBy.name],
+          ] as Array<[string, ReactNode]>).map(([name, value]) => <div key={name} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2.5"><dt className="text-[15px] text-muted-foreground">{name}</dt><dd className="min-w-0 font-medium [overflow-wrap:anywhere]">{value}</dd></div>)}</dl>
+          {status !== 'waiting' && <p className="text-[15px]"><StatusPill status={status} />{check.decision ? <span className="ms-2 text-muted-foreground">{status === 'verified' ? tf('Verified by {name}', { name: check.decision.by }) : tf('Refused by {name}', { name: check.decision.by })}{check.decision.note ? `: ${check.decision.note}` : ''}</span> : null}</p>}
+          <Checks check={check} />
+          {status === 'waiting' && blocked && <p className="text-[14px] text-muted-foreground">{t('Verify opens once every check marked with a red cross passes. Ask the company to send a corrected document.')}</p>}
+          {check.file.size > 0 && <div className="space-y-3">
+            <button type="button" className={quiet} onClick={() => void open(id, check.file.mimeType)} data-testid={`company-open-${id}`}><FileText size={16} aria-hidden /> {preview?.id === id ? t('Hide document') : t('Open document')}</button>
+            {preview?.id === id && (preview.mime === 'application/pdf'
+              ? <iframe title={tf('{name} document', { name: check.organizationName })} src={preview.url} className="h-[480px] w-full rounded-lg bg-white" />
+              : <img src={preview.url} alt={tf('{name} document', { name: check.organizationName })} className="max-h-[480px] w-auto max-w-full rounded-lg" />)}
+            {preview?.id === id && <a href={preview.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center text-[15px] font-semibold text-accent hover:underline">{t('Open full size in a new tab')}</a>}
+          </div>}
+        </div>
+      </SidePanel>;
+    })()}
     {/* The work comes first; the rule for every company is changed rarely. */}
     <Section title={t('Who needs a company check')}>
-    {canChangeSettings ? <div className={`${card} flex flex-wrap gap-x-6 gap-y-2 text-[14px]`}>
+    {canChangeSettings ? <div className={`${card} flex flex-wrap gap-x-6 gap-y-2 text-[15px]`}>
       <label className="flex min-h-[44px] cursor-pointer items-center gap-2 sm:min-h-[32px]"><input type="checkbox" className="h-4 w-4 shrink-0" checked={settings.brandsBeforeAd} disabled={busy === 'settings'} onChange={(e) => setAskRule({ key: 'brandsBeforeAd', on: e.target.checked })} data-testid="toggle-brands-check" /> {t('Brands need it before their first ad')}</label>
       <label className="flex min-h-[44px] cursor-pointer items-center gap-2 sm:min-h-[32px]"><input type="checkbox" className="h-4 w-4 shrink-0" checked={settings.ownersBeforePayout} disabled={busy === 'settings'} onChange={(e) => setAskRule({ key: 'ownersBeforePayout', on: e.target.checked })} data-testid="toggle-owners-check" /> {t('Owners need it before their first payout')}</label>
       {askRule && <div className="w-full rounded-lg bg-muted/50 p-4" role="alertdialog" aria-label={t('Change this rule?')} data-testid="check-rule-confirm">
@@ -261,7 +297,7 @@ export function CompanyChecksPanel() {
       </div>}
       {ruleSaved && !askRule && !problem && <p role="status" className="w-full text-emerald-700 dark:text-emerald-400">{t('Saved.')}</p>}
     </div> : <div className={card} data-testid="check-settings-read-only">
-      <ul className="space-y-1.5 text-[14px]">
+      <ul className="space-y-1.5 text-[15px]">
         {([['brandsBeforeAd', 'Brands need it before their first ad'], ['ownersBeforePayout', 'Owners need it before their first payout']] as const).map(([key, text]) => <li key={key} className="flex items-start gap-2">
           {settings[key] ? <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden /> : <XCircle size={16} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden />}
           <span>{t(text)}: <b>{settings[key] ? t('Yes') : t('No')}</b></span>

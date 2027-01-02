@@ -7,7 +7,10 @@ import {
 } from '@/lib/market-client';
 import { field, label, Loading, primary, Problem, quiet, Section, useLoad } from '@/components/app-ui';
 import { ConfirmStep } from '@/components/confirm-step';
-import { SidePanel } from '@/components/side-panel';
+import { SidePanel, usePanelClose } from '@/components/side-panel';
+import { Row, Rows } from '@/components/rows';
+import { Lead } from '@/components/row-lead';
+import { THINGS } from '@/lib/kinds';
 import { t, tf } from '@/lib/site-lang';
 import { fmtDate } from '@/lib/dates';
 import { placeName } from '@/lib/place-names';
@@ -35,7 +38,7 @@ function MonthHead({ month, onMove, minMonth, testId }: { month: string; onMove:
 }
 
 function Weekdays() {
-  return <div className="mt-3 grid grid-cols-7 gap-1 text-center text-[12px] font-medium text-muted-foreground" aria-hidden>{WEEKDAYS.map((name) => <div key={name}>{t(name.slice(0, 2))}</div>)}</div>;
+  return <div className="mt-3 grid grid-cols-7 gap-1 text-center text-[13px] font-medium text-muted-foreground" aria-hidden>{WEEKDAYS.map((name) => <div key={name}>{t(name.slice(0, 2))}</div>)}</div>;
 }
 
 function Legend({ items }: { items: Array<[string, string]> }) {
@@ -91,8 +94,8 @@ export function BulkUpload({ onAdded, onClose }: { onAdded: () => void; onClose:
     unsaved={keysSaved ? '' : t('The player keys are shown only now. Download them before you close.')}
     footer={<button type="button" className={primary} onClick={keys} data-testid="bulk-keys">{t('Download keys')}</button>}>
     <div className="space-y-3" data-testid="bulk-added">
-      <p className="text-[14px] text-muted-foreground">{t("Download the player keys now. Each key is shown once, and each screen's player needs its own.")}</p>
-      <ul className="divide-y divide-border text-[14px]">{result.added.map((row) => <li key={row.screenId} className="py-2"><span className="font-medium">{placeName(row.name)}</span><code dir="ltr" className="block break-all text-start text-[13px] text-muted-foreground">{row.deviceKey}</code></li>)}</ul>
+      <p className="text-[15px] text-muted-foreground">{t("Download the player keys now. Each key is shown once, and each screen's player needs its own.")}</p>
+      <ul className="divide-y divide-border text-[15px]">{result.added.map((row) => <li key={row.screenId} className="py-2"><span className="font-medium">{placeName(row.name)}</span><code dir="ltr" className="block break-all text-start text-[13px] text-muted-foreground">{row.deviceKey}</code></li>)}</ul>
     </div>
   </SidePanel>;
 
@@ -102,19 +105,19 @@ export function BulkUpload({ onAdded, onClose }: { onAdded: () => void; onClose:
       ? <button type="button" className={primary} disabled={Boolean(busy)} onClick={() => run(false)} data-testid="bulk-add">{busy === 'add' ? t('Adding…') : tf('Add {n} screens', { n: result.rows.length })}</button>
       : <button type="button" className={primary} disabled={!upload || Boolean(busy)} onClick={() => run(true)} data-testid="bulk-check">{busy === 'check' ? t('Checking…') : t('Check file')}</button>}>
     <div className="space-y-4" data-testid="bulk-upload">
-    <ol className="space-y-3 text-[14px]">
-      <li className="flex flex-wrap items-center gap-2"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-muted text-[12px] font-semibold">1</span><button type="button" className={quiet} onClick={template} data-testid="bulk-template">{t('Download the template')}</button></li>
-      <li className="flex flex-wrap items-center gap-2"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-muted text-[12px] font-semibold">2</span>
+    <ol className="space-y-3 text-[15px]">
+      <li className="flex flex-wrap items-center gap-2"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-muted text-[13px] font-semibold">1</span><button type="button" className={quiet} onClick={template} data-testid="bulk-template">{t('Download the template')}</button></li>
+      <li className="flex flex-wrap items-center gap-2"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-muted text-[13px] font-semibold">2</span>
         <label className={`${quiet} cursor-pointer focus-within:ring-2 focus-within:ring-primary/30`}><input type="file" accept=".xlsx,.csv,.tsv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" onChange={pick} data-testid="bulk-file" />{fileName ? t('Choose another file') : t('Choose your file')}</label>
         {fileName && <span className="min-w-0 break-all text-muted-foreground">{fileName}</span>}
       </li>
     </ol>
     <Problem text={problem} />
     {result && <div data-testid="bulk-result">
-      <p className={`text-[14px] font-medium ${result.ready ? 'text-emerald-600' : 'text-destructive'}`}>{result.ready ? tf('All {n} rows are ready.', { n: result.rows.length }) : tf('{failing} of {total} rows need fixing. Fix them in the file and choose it again.', { failing: failing.length, total: result.rows.length })}</p>
+      <p className={`text-[15px] font-medium ${result.ready ? 'text-emerald-600' : 'text-destructive'}`}>{result.ready ? tf('All {n} rows are ready.', { n: result.rows.length }) : tf('{failing} of {total} rows need fixing. Fix them in the file and choose it again.', { failing: failing.length, total: result.rows.length })}</p>
       {result.understood && <Understood understood={result.understood} />}
       {result.ignored && <p className="mt-1 text-[13px] text-muted-foreground">{result.ignored}</p>}
-      <ul className="mt-2 text-[14px]">{result.rows.map((row) => <li key={row.row} className="border-t border-border py-2" data-testid={`bulk-row-${row.row}`}>
+      <ul className="mt-2 text-[15px]">{result.rows.map((row) => <li key={row.row} className="border-t border-border py-2" data-testid={`bulk-row-${row.row}`}>
         <div className="flex flex-wrap items-baseline gap-x-2"><span className="text-muted-foreground">{t('Row')} {row.row}</span><b className="min-w-0 break-words">{row.name ? placeName(row.name) : t('No name')}</b>{row.area && <span className="text-muted-foreground">· {placeName(row.area)}</span>}
           <span className={`ms-auto text-[13px] font-medium ${row.problems.length ? 'text-destructive' : 'text-emerald-600'}`}>{row.problems.length ? t('Needs fixing') : t('Ready')}</span></div>
         {row.problems.map((text) => <div key={text} className="mt-0.5 text-destructive">{text}</div>)}
@@ -129,13 +132,13 @@ export function BulkUpload({ onAdded, onClose }: { onAdded: () => void; onClose:
 /** What the file reader understood, so the owner can check the columns before anything is added. */
 function Understood({ understood }: { understood: NonNullable<BulkResult['understood']> }) {
   return <details className="mt-2 rounded-lg bg-muted/50 px-3 py-2" open={understood.columns.some((c) => c.how === 'similar') || understood.skippedRows > 0} data-testid="bulk-understood">
-    <summary className="cursor-pointer text-[14px] font-medium">{t('How we read your file')}</summary>
+    <summary className="cursor-pointer text-[15px] font-medium">{t('How we read your file')}</summary>
     <p className="mt-1 text-[13px] text-muted-foreground">{!understood.skippedRows ? tf('{format}, headers on row {row}.', { format: understood.readAs, row: understood.headerRow })
       : understood.skippedRows === 1 ? tf('{format}, headers on row {row}, 1 row above them skipped.', { format: understood.readAs, row: understood.headerRow })
       : tf('{format}, headers on row {row}, {n} rows above them skipped.', { format: understood.readAs, row: understood.headerRow, n: understood.skippedRows })}</p>
     <ul className="mt-2 grid grid-cols-1 gap-1 text-[13px] sm:grid-cols-2">{understood.columns.map((c) => <li key={c.column} className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
       <span className="min-w-0 break-words font-medium">{c.column}</span><span className="inline-block text-muted-foreground rtl:rotate-180" aria-label={t('read as')}>→</span><span>{c.label}</span>
-      {c.how === 'similar' && <span className="rounded bg-amber-500/15 px-1.5 text-[12px] text-amber-700 dark:text-amber-400">{t('check')}</span>}
+      {c.how === 'similar' && <span className="rounded bg-amber-500/15 px-1.5 text-[13px] text-amber-700 dark:text-amber-400">{t('check')}</span>}
     </li>)}</ul>
   </details>;
 }
@@ -189,13 +192,13 @@ export function ScreenCalendarPanel({ screenId, canClose }: { screenId: string; 
             data-tap="small" className={`flex min-h-[44px] flex-col sm:aspect-square items-center justify-center rounded-lg border text-[13px] tabular-nums transition disabled:cursor-default ${day.past ? 'opacity-40' : ''} ${picked ? 'border-foreground ring-2 ring-foreground/30' : 'border-border'} ${tone}`}
             data-testid={`calendar-day-${day.date}`}>
             <span className="font-medium">{Number(day.date.slice(8))}</span>
-            {!day.closed && day.booked > 0 && <span className="text-[10px] leading-none">{day.booked}/{view.slots}</span>}
+            {!day.closed && day.booked > 0 && <span className="text-[13px] leading-none">{day.booked}/{view.slots}</span>}
           </button>;
         })}
       </div>
       <Legend items={[['border border-border bg-card', 'Free'], ['bg-primary/20', 'Some slots booked'], ['bg-amber-500/30', 'Full'], ['bg-muted', 'Closed']]} />
       {canClose && <div className="mt-6 border-t border-border pt-4">
-        <h3 className="text-[14px] font-semibold">{t('Close days')}</h3>
+        <h3 className="text-[16px] font-semibold">{t('Close days')}</h3>
         <p className="mt-0.5 text-[13px] text-muted-foreground">{t('Tap the first and last day above, or pick them here.')}</p>
         <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
           <label className="min-w-0"><span className={label}>{t('First day')}</span><input className={field} type="date" min={view.today} value={from} onChange={(e) => setFrom(e.target.value)} data-testid={`close-from-${screenId}`} /></label>
@@ -205,10 +208,10 @@ export function ScreenCalendarPanel({ screenId, canClose }: { screenId: string; 
         <button type="button" className={`${primary} mt-3`} disabled={!from || busy === 'close'} onClick={close} data-testid={`close-days-${screenId}`}>{busy === 'close' ? t('Closing…') : t('Close these days')}</button>
       </div>}
       <Problem text={problem} />
-      {message && <p className="mt-2 text-[14px] text-emerald-600" role="status">{message}</p>}
+      {message && <p className="mt-2 text-[15px] text-emerald-600" role="status">{message}</p>}
       {view.blocks.length > 0 && <div className="mt-6">
-        <h3 className="text-[14px] font-semibold">{t('Closed days coming up')}</h3>
-        <ul className="mt-1 text-[14px]">{view.blocks.map((block) => <li key={block.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-border py-2" data-testid={`block-${block.id}`}>
+        <h3 className="text-[16px] font-semibold">{t('Closed days coming up')}</h3>
+        <ul className="mt-1 text-[15px]">{view.blocks.map((block) => <li key={block.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-border py-2" data-testid={`block-${block.id}`}>
           <span className="min-w-0">{block.from === block.to ? niceDate(block.from) : `${niceDate(block.from)} – ${niceDate(block.to)}`}{block.note && <span className="text-muted-foreground"> · {block.note}</span>}</span>
           {canClose && <button type="button" className={quiet} disabled={busy === block.id} onClick={() => reopen(block.id)}>{busy === block.id ? t('Opening…') : t('Open again')}</button>}
         </li>)}</ul>
@@ -261,12 +264,12 @@ export function SwapSuggestions({ screens, from, to, dailyHours, problem, onDate
   }, [key, problem]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!problem) return null;
-  if (loading && !found) return <p className="text-[14px] text-muted-foreground" data-testid="swaps-loading">{t('Looking for other dates and screens…')}</p>;
+  if (loading && !found) return <p className="text-[15px] text-muted-foreground" data-testid="swaps-loading">{t('Looking for other dates and screens…')}</p>;
   if (!found || found.fits || (!found.dates.length && !found.swaps.some((swap) => swap.options.length))) return null;
   return <div className="space-y-4 rounded-lg bg-primary/5 p-4" data-testid="swaps">
     {found.dates.length > 0 && <div>
       <b className="text-[15px]">{t('These dates work for every screen')}</b>
-      <div className="mt-2 flex flex-wrap gap-2">{found.dates.map((date) => <button key={date.validFrom} type="button" className="flex min-h-11 min-w-0 flex-col items-start rounded-lg border border-border bg-card px-3 py-2 text-start text-[14px] hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => onDates(date.validFrom, date.validTo)} data-testid={`swap-date-${date.shiftDays}`}>
+      <div className="mt-2 flex flex-wrap gap-2">{found.dates.map((date) => <button key={date.validFrom} type="button" className="flex min-h-11 min-w-0 flex-col items-start rounded-lg border border-border bg-card px-3 py-2 text-start text-[15px] hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => onDates(date.validFrom, date.validTo)} data-testid={`swap-date-${date.shiftDays}`}>
         <span className="font-semibold">{rangeWords(date.validFrom, date.validTo)}</span>
         <span className="text-[13px] font-normal text-muted-foreground">{tf(date.shiftDays > 0 ? '{days} later · {amount} in all' : '{days} earlier · {amount} in all', { days: Math.abs(date.shiftDays) === 1 ? t('1 day') : tf('{n} days', { n: Math.abs(date.shiftDays) }), amount: aed(date.totalAed, date.currency) })}</span>
       </button>)}</div>
@@ -276,7 +279,7 @@ export function SwapSuggestions({ screens, from, to, dailyHours, problem, onDate
       <p className="text-[13px] text-muted-foreground">{swap.code === 'SCREEN_CLOSED' ? t('It is closed on some of those days.') : swap.code === 'SCREEN_FULL' ? t('It is fully booked on some of those days.') : swap.problem}</p>
       <ul className="mt-2 divide-y divide-border">{swap.options.map((option) => <li key={option.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
         <div className="min-w-0 flex-1 basis-56">
-          <div className="break-words text-[14px] font-semibold">{placeName(option.name, option.nameAr)} <span className="font-normal text-muted-foreground">· {placeName(option.area, option.areaAr)}</span></div>
+          <div className="break-words text-[15px] font-semibold">{placeName(option.name, option.nameAr)} <span className="font-normal text-muted-foreground">· {placeName(option.area, option.areaAr)}</span></div>
           <div className="text-[13px] text-muted-foreground">{option.reasons.join(' · ')}</div>
         </div>
         <button type="button" className={quiet} onClick={() => onSwap(swap.screenId, option.id)} data-testid={`swap-use-${option.id}`}>{t('Swap')}</button>
@@ -307,7 +310,7 @@ export function FreeDaysCalendar({ screens, start }: { screens: string[]; /** Th
   const fullDays = useMemo(() => (data?.days ?? []).filter((d) => d.state === 'full' || d.state === 'some').length, [data]);
   if (!screens.length) return null;
   return <details className="mt-4 rounded-xl border border-border p-3" data-testid="free-days">
-    <summary className="cursor-pointer text-[14px] font-medium">{t('See which days are free')}{data && fullDays > 0 ? ` · ${tf('{n} busy days in {month}', { n: fullDays, month: monthTitle(data.month) })}` : ''}</summary>
+    <summary className="cursor-pointer text-[15px] font-medium">{t('See which days are free')}{data && fullDays > 0 ? ` · ${tf('{n} busy days in {month}', { n: fullDays, month: monthTitle(data.month) })}` : ''}</summary>
     <Problem text={problem} />
     {!data ? (problem ? null : <div className="mt-3"><Loading /></div>) : <div className="mt-3">
       <MonthHead month={month || data.month} minMonth={data.today.slice(0, 7)} onMove={(next) => { setMonth(next); setShownDay(null); }} testId="free-days" />
@@ -323,7 +326,7 @@ export function FreeDaysCalendar({ screens, start }: { screens: string[]; /** Th
         })}
       </div>
       <Legend items={[['bg-emerald-500/30', 'Free on every screen'], ['bg-amber-500/30', 'Some screens taken'], ['bg-destructive/25', 'None free']]} />
-      {shownDay && shownDay.state !== 'past' && <p className="mt-2 text-[14px]" role="status" data-testid="free-day-detail">{niceDate(shownDay.date)}: {shownDay.state === 'free' ? t('every screen you picked is free.') : tf('not free on {screens}.', { screens: shownDay.notFree.join(', ') })}</p>}
+      {shownDay && shownDay.state !== 'past' && <p className="mt-2 text-[15px]" role="status" data-testid="free-day-detail">{niceDate(shownDay.date)}: {shownDay.state === 'free' ? t('every screen you picked is free.') : tf('not free on {screens}.', { screens: shownDay.notFree.join(', ') })}</p>}
     </div>}
   </details>;
 }
@@ -359,17 +362,17 @@ export function RefundBox({ row, requests, onChanged }: { row: InvoiceRow; reque
   const nothingLeft = estimate !== null && estimate.remaining <= 0;
 
   return <div className="space-y-3" data-testid={`refund-${row.id}`}>
-    {mine.slice(0, 2).map((request) => <div key={request.id} className={`rounded-lg p-4 text-[14px] ${request.status === 'refused' ? 'bg-destructive/10' : request.status === 'approved' ? 'bg-emerald-500/10' : 'bg-amber-500/10'}`} data-testid={`refund-request-${request.id}`}>
+    {mine.slice(0, 2).map((request) => <div key={request.id} className={`rounded-lg p-4 text-[15px] ${request.status === 'refused' ? 'bg-destructive/10' : request.status === 'approved' ? 'bg-emerald-500/10' : 'bg-amber-500/10'}`} data-testid={`refund-request-${request.id}`}>
       <b>{t(stateWords[request.status] ?? request.status)}</b>
       <div className="text-muted-foreground">{t(refundReasonWords[request.data.reason])}{request.data.suggestedAed !== null && request.status === 'open' ? ` · ${tf('about {amount}', { amount: aed(request.data.suggestedAed, money) })}` : ''}{request.data.decision?.amountAed ? ` · ${tf('{amount} on credit note {number}', { amount: aed(request.data.decision.amountAed, money), number: request.data.decision.creditNoteNumber ?? '' })}` : ''}</div>
       {request.data.decision?.note && <div className="mt-1">{request.status === 'refused' ? `${t('Why:')} ` : ''}{request.data.decision.note}</div>}
     </div>)}
     {!open && !shown && !sent && !fullyCredited && <button type="button" className={quiet} onClick={() => setShown(true)} data-testid={`refund-open-${row.id}`}>{t('Ask for a refund')}</button>}
-    {sent && !open && <p role="status" className="text-[14px] text-muted-foreground">{t('Your request was sent.')}</p>}
+    {sent && !open && <p role="status" className="text-[15px] text-muted-foreground">{t('Your request was sent.')}</p>}
     {shown && <div className="border-t border-border pt-4" data-testid={`refund-form-${row.id}`}>
-      <h3 className="text-[14px] font-semibold">{t('Ask for a refund')}</h3>
-      {!estimate ? (problem ? null : <div className="mt-2"><Loading /></div>) : nothingLeft ? <p className="mt-1 text-[14px] text-muted-foreground">{t('Everything on this bill has already been given back.')}</p> : <>
-        <fieldset className="mt-2 space-y-1.5 text-[14px]">
+      <h3 className="text-[16px] font-semibold">{t('Ask for a refund')}</h3>
+      {!estimate ? (problem ? null : <div className="mt-2"><Loading /></div>) : nothingLeft ? <p className="mt-1 text-[15px] text-muted-foreground">{t('Everything on this bill has already been given back.')}</p> : <>
+        <fieldset className="mt-2 space-y-1.5 text-[15px]">
           <legend className="sr-only">{t('Why')}</legend>
           {(['cancel', 'not_shown', 'other'] as RefundReason[]).map((value) => <label key={value} className={`flex items-start gap-2 rounded-lg border p-2.5 ${reason === value ? 'border-primary bg-primary/5' : 'border-border'} ${value === 'cancel' && estimate.finished ? 'opacity-50' : 'cursor-pointer'}`}>
             <input type="radio" name={`reason-${row.id}`} className="mt-1" checked={reason === value} disabled={value === 'cancel' && estimate.finished} onChange={() => setReason(value)} data-testid={`refund-reason-${value}`} />
@@ -400,6 +403,7 @@ export function useRefunds() {
 // ------------------------------------------------------------------ team: decide refund requests
 
 function RefundDecision({ request, onDone }: { request: RefundRow; onDone: () => void }) {
+  const close = usePanelClose();
   const d = request.data;
   const money = d.currency;
   // Days keep passing after someone asks, so the figure for today comes before the one from that day.
@@ -415,12 +419,12 @@ function RefundDecision({ request, onDone }: { request: RefundRow; onDone: () =>
     setBusy(decision); setProblem('');
     try {
       await decideRefund(request.id, decision === 'approve' ? { decision, amountAed: sum, note: note.trim() || undefined, ...(more ? { override: true } : {}) } : { decision, note: note.trim() });
+      close();
       onDone();
     } catch (error) { setProblem(errorText(error)); } finally { setBusy(''); }
   };
-  return <li className="space-y-3 p-4 text-[14px] sm:px-5" data-testid={`refund-decide-${request.id}`}>
-    <div>
-      <div className="flex flex-wrap items-baseline justify-between gap-2"><b className="min-w-0 break-words font-semibold">{d.brandName} · {d.title}</b><span className="text-muted-foreground">{tf('Invoice {number}', { number: d.invoiceNumber || shortInvoiceId(d.invoiceId) })}</span></div>
+  return <div className="space-y-5 text-[15px]" data-testid={`refund-decide-${request.id}`}>
+    <div className="text-[16px] leading-6">
       <p className="text-muted-foreground">{t(refundReasonWords[d.reason])}{d.reason === 'cancel' ? ` · ${d.beforeStart ? t('before the ad starts') : t('while it runs')}` : ''} · {tf('asked by {name}', { name: d.requestedBy })}</p>
       {d.note && <p className="mt-1 break-words">“{d.note}”</p>}
     </div>
@@ -435,11 +439,11 @@ function RefundDecision({ request, onDone }: { request: RefundRow; onDone: () =>
       : t("Approving a cancel also stops the ad and takes the refunded days out of the owners' earnings.")}</p>}
     <Problem text={problem} />
     <div className="flex flex-wrap gap-2">
-      <ConfirmStep tone="plain" label={sum > 0 ? tf('Approve {amount}', { amount: aed(sum, money) }) : t('Approve')} busy={Boolean(busy)} disabled={!(sum > 0) || (more && note.trim().length < 5)} testId={`refund-approve-${request.id}`}
+      <ConfirmStep tone="main" label={sum > 0 ? tf('Approve {amount}', { amount: aed(sum, money) }) : t('Approve')} busy={Boolean(busy)} disabled={!(sum > 0) || (more && note.trim().length < 5)} testId={`refund-approve-${request.id}`}
         question={tf("Give {amount} back to {name}? A credit note is issued, and it can't be undone here.", { amount: aed(sum || 0, money), name: d.brandName })} yes={t('Yes, approve it')} onYes={() => decide('approve')} />
       <button type="button" className={quiet} disabled={Boolean(busy) || note.trim().length < 5} onClick={() => decide('refuse')} data-testid={`refund-refuse-${request.id}`}>{busy === 'refuse' ? t('Refusing…') : t('Refuse')}</button>
     </div>
-  </li>;
+  </div>;
 }
 
 /** Team: what the screens' play records say about a refund request, with a suggested amount to use. */
@@ -453,18 +457,18 @@ function PlayCheck({ requestId, open, onUse }: { requestId: string; open: boolea
     refundCheck(requestId).then((found) => { if (live) setCheck(found); }).catch((error: unknown) => { if (live) setProblem(errorText(error)); });
     return () => { live = false; };
   }, [shown, check, requestId]);
-  if (!shown) return <button type="button" className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-primary hover:underline sm:min-h-0" onClick={() => setShown(true)} data-testid={`refund-check-open-${requestId}`}>{t('Check play records')}</button>;
+  if (!shown) return <button type="button" className="inline-flex min-h-[44px] items-center text-[15px] font-medium text-accent hover:underline sm:min-h-0" onClick={() => setShown(true)} data-testid={`refund-check-open-${requestId}`}>{t('Check play records')}</button>;
   return <div className="rounded-lg bg-muted/50 px-4 py-3" data-testid={`refund-check-${requestId}`}>
-    <b className="text-[14px]">{t('Play records')}</b>
+    <b className="text-[15px]">{t('Play records')}</b>
     <Problem text={problem} />
     {!check ? (problem ? null : <Loading />) : <>
-      <p className="mt-0.5 text-[14px]">{check.summary}</p>
+      <p className="mt-0.5 text-[15px]">{check.summary}</p>
       <ul className="mt-1 space-y-1 text-[13px]">{check.screens.map((row) => <li key={row.screenId} className="flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="min-w-0 break-words"><span className="font-medium">{placeName(row.screenName, row.screenNameAr)}</span> <span className="text-muted-foreground">{row.note}{row.darkDays.length ? ` ${tf('No plays on {days}.', { days: row.darkDays.map(niceDate).join(', ') })}` : ''}{row.shortDays.length ? ` ${tf('Short on {days}.', { days: row.shortDays.map(niceDate).join(', ') })}` : ''}</span></span>
         {row.suggestedAed > 0 && <span className="shrink-0 font-medium">{aed(row.suggestedAed, check.currency)}</span>}
       </li>)}</ul>
       {check.suggestedAed > 0
-        ? <div className="mt-2 flex flex-wrap items-center gap-2"><span className="text-[14px]">{t('Suggested from play records:')} <b>{aed(check.suggestedAed, check.currency)}</b></span><button type="button" className={quiet} onClick={() => onUse(check.suggestedAed)} data-testid={`refund-check-use-${requestId}`}>{t('Use this amount')}</button></div>
+        ? <div className="mt-2 flex flex-wrap items-center gap-2"><span className="text-[15px]">{t('Suggested from play records:')} <b>{aed(check.suggestedAed, check.currency)}</b></span><button type="button" className={quiet} onClick={() => onUse(check.suggestedAed)} data-testid={`refund-check-use-${requestId}`}>{t('Use this amount')}</button></div>
         : null}
     </>}
   </div>;
@@ -473,13 +477,22 @@ function PlayCheck({ requestId, open, onUse }: { requestId: string; open: boolea
 /** Team: refund requests waiting for a decision, and the last few decided. */
 export function RefundRequestsPanel() {
   const data = useLoad(() => listRefunds());
+  const [openId, setOpenId] = useState('');
   const open = (data.data ?? []).filter((row) => row.status === 'open');
+  const opened = open.find((row) => row.id === openId);
   const decided = (data.data ?? []).filter((row) => row.status !== 'open').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 5);
   return <Section title={`${t('Refund requests')}${open.length ? ` (${open.length})` : ''}`} testId="refund-requests">
     <Problem text={data.error} onRetry={data.refresh} />
-    {!data.data ? (data.error ? null : <Loading />) : open.length === 0 ? <p className="text-[14px] text-muted-foreground">{t('No refund requests waiting.')}</p>
-      : <ul className="divide-y divide-border rounded-xl border border-card-border bg-card">{open.map((request) => <RefundDecision key={request.id} request={request} onDone={() => void data.refresh()} />)}</ul>}
-    {decided.length > 0 && <details className="text-[14px]"><summary className="cursor-pointer font-medium text-muted-foreground">{t('Recently decided')}</summary>
+    {!data.data ? (data.error ? null : <Loading />) : open.length === 0 ? <p className="text-[15px] text-muted-foreground">{t('No refund requests waiting.')}</p>
+      : <Rows>{open.map((request) => {
+        const amount = refundNow(request) ?? request.data.suggestedAed;
+        return <Row key={request.id} lead={<Lead kind={THINGS.refund} />} title={request.data.brandName} line={<>{request.data.title}<span className="block">{t(refundReasonWords[request.data.reason])}</span></>}
+          end={amount !== null ? <><b className="text-[16px] font-semibold tabular-nums">{aed(amount, request.data.currency)}</b><span className="text-muted-foreground">{t('suggested')}</span></> : undefined} onClick={() => setOpenId(request.id)} opens="dialog" testId={`refund-open-request-${request.id}`} />;
+      })}</Rows>}
+    {opened && <SidePanel testId="refund-panel" title={opened.data.brandName} subtitle={`${opened.data.title} · ${tf('Invoice {number}', { number: opened.data.invoiceNumber || shortInvoiceId(opened.data.invoiceId) })}`} onClose={() => setOpenId('')}>
+      <RefundDecision key={opened.id} request={opened} onDone={() => void data.refresh()} />
+    </SidePanel>}
+    {decided.length > 0 && <details className="text-[15px]"><summary className="cursor-pointer font-medium text-muted-foreground">{t('Recently decided')}</summary>
       <ul className="mt-1 divide-y divide-border">{decided.map((row) => <li key={row.id} className="flex flex-wrap justify-between gap-2 py-2"><span className="min-w-0">{row.data.brandName} · {row.data.title}</span><span className={row.status === 'approved' ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}>{row.status === 'approved' ? tf('Approved {amount}', { amount: aed(row.data.decision?.amountAed ?? 0, row.data.currency) }) : t('Refused')}</span></li>)}</ul>
     </details>}
   </Section>;

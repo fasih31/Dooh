@@ -7,6 +7,9 @@ import {
 } from '@/lib/crm-client';
 import { aed, COUNTRIES, spaceOf, when } from '@/lib/market-client';
 import { card, field, label, Loading, Page, primary, Problem, quiet, Section, Stat, useLoad } from '@/components/app-ui';
+import { Empty, mainButton, Row, Rows, Sheet } from '@/components/rows';
+import { Lead } from '@/components/row-lead';
+import { placeKind, THINGS } from '@/lib/kinds';
 import { useWorkspace } from '@/lib/workspace-context';
 import { fmtDate } from '@/lib/dates';
 import { currencyOfCountry } from '@/lib/countries';
@@ -71,6 +74,8 @@ function Pill({ tone = 'plain', children }: { tone?: 'good' | 'bad' | 'wait' | '
   const color = tone === 'good' ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : tone === 'bad' ? 'bg-destructive/10 text-destructive' : tone === 'wait' ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400' : 'bg-muted text-muted-foreground';
   return <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] font-medium ${color}`}>{children}</span>;
 }
+/** A screen owner's picture is a screen; a government office has its own; brands and agencies are companies. */
+const typeKind = (type: CustomerType) => (type === 'owner' ? THINGS.screen : type === 'government' ? THINGS.government : THINGS.company);
 const stageTone = (stage: string) => (stage === 'at_risk' ? 'bad' : stage === 'inactive' ? 'plain' : stage === 'onboarding' || stage === 'new' ? 'wait' : 'good');
 
 /** Brands and agencies: there is no list, and the page says why instead of showing an empty one. */
@@ -103,12 +108,12 @@ function Breakdown({ title, counts, words, filter, base, testId, note }: { title
   const rows = Object.entries(counts).sort((a, b) => b[1] - a[1]);
   const top = Math.max(1, ...rows.map(([, n]) => n));
   return <section className={card} data-testid={testId}>
-    <h3 className="text-[14px] font-semibold">{title}</h3>
+    <h3 className="text-[16px] font-semibold">{title}</h3>
     {note && <p className="mt-1 text-[13px] text-muted-foreground">{note}</p>}
-    {rows.length === 0 ? <p className="mt-2 text-[14px] text-muted-foreground">{t('Nothing yet.')}</p> : <ul className="mt-3 space-y-2">
+    {rows.length === 0 ? <p className="mt-2 text-[15px] text-muted-foreground">{t('Nothing yet.')}</p> : <ul className="mt-3 space-y-2">
       {rows.map(([key, n]) => <li key={key}>
         <Link href={`${base}/list?${filter}=${encodeURIComponent(key)}`} className="group block min-h-[44px] rounded-md px-1 py-1.5 hover:bg-muted/60">
-          <div className="flex items-center justify-between gap-3 text-[14px]"><span className="min-w-0 break-words group-hover:underline">{words(key)}</span><b className="shrink-0 tabular-nums">{n}</b></div>
+          <div className="flex items-center justify-between gap-3 text-[15px]"><span className="min-w-0 break-words group-hover:underline">{words(key)}</span><b className="shrink-0 tabular-nums">{n}</b></div>
           <div className="mt-1 h-1.5 rounded-full bg-muted"><div className="h-1.5 rounded-full bg-primary/70" style={{ width: `${Math.round((n / top) * 100)}%` }} /></div>
         </Link>
       </li>)}
@@ -118,15 +123,15 @@ function Breakdown({ title, counts, words, filter, base, testId, note }: { title
 
 function ActivityList({ items, base, showName, first }: { items: ActivityItem[]; base: string; showName: boolean; /** Show this many, with the rest one press away. */ first?: number }) {
   const [all, setAll] = useState(false);
-  if (items.length === 0) return <p className="text-[14px] text-muted-foreground">{t('Nothing yet.')}</p>;
+  if (items.length === 0) return <p className="text-[15px] text-muted-foreground">{t('Nothing yet.')}</p>;
   const shown = first && !all ? items.slice(0, first) : items;
   return <><ol className="space-y-3">
-    {shown.map((item, index) => <li key={`${item.at}-${item.kind}-${index}`} className="flex gap-3 text-[14px]">
+    {shown.map((item, index) => <li key={`${item.at}-${item.kind}-${index}`} className="flex gap-3 text-[15px]">
       <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary/60" aria-hidden />
       <div className="min-w-0">
         <div>
           <b>{t(ACTIVITY_LABEL[item.kind])}</b>
-          {showName && <> · <Link href={`${base}/${encodeURIComponent(item.customerId)}`} className="text-primary hover:underline">{item.name}</Link></>}
+          {showName && <> · <Link href={`${base}/${encodeURIComponent(item.customerId)}`} className="text-accent hover:underline">{item.name}</Link></>}
           {item.status && <> · <span className="text-muted-foreground">{word(item.kind === 'ticket' ? TICKET_LABEL : item.kind === 'check_decided' ? CHECK_LABEL : BOOKING_LABEL, item.status)}</span></>}
         </div>
         {item.label && <div className="break-words text-muted-foreground">{item.kind === 'stage' ? (item.label === 'auto' ? t('Worked out from what they did') : word(STAGE_LABEL, item.label)) : item.label}</div>}
@@ -146,17 +151,12 @@ export function CustomersDashboardPage() {
   const d = data.data;
   const exportAll = async () => { setProblem(''); try { await downloadCustomersCsv({}); } catch (error) { setProblem(errorText(error)); } };
   return <Page testId="customers-dashboard" title={team ? t('Customer dashboard') : t('Your customers')}
-    actions={<><button type="button" className={quiet} onClick={() => void exportAll()} data-testid="button-customers-csv"><Download size={14} aria-hidden /> {t('Download CSV')}</button><Link href={`${base}/list`} className={primary} data-testid="link-customer-list">{team ? t('All companies') : t('All customers')}</Link></>}>
+    actions={<Link href={`${base}/list`} className={primary} data-testid="link-customer-list">{team ? t('All companies') : t('All customers')}</Link>}>
     <Problem text={data.error ? t(data.error) : problem} onRetry={data.error ? data.refresh : undefined} />
     {!d ? (data.error ? null : <Loading />) : <>
       {/* Who needs someone comes first, then the figures, then what happened lately. */}
-      <Section title={t('Needing attention')} testId="customers-attention" action={d.totals.needingAttention > Math.min(5, d.attention.length) ? <Link href={`${base}/list?attention=any`} className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-primary hover:underline sm:min-h-0">{tf('Show all {n}', { n: d.totals.needingAttention })}</Link> : undefined}>
-        {d.attention.length === 0 ? <p className="text-[14px] text-muted-foreground">{t('Nobody needs attention right now.')}</p> : <ul className="divide-y divide-border rounded-xl border border-card-border bg-card">
-          {d.attention.slice(0, 5).map((row) => <li key={row.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 text-[14px] sm:px-5">
-            <span className="min-w-0 break-words"><Link href={`${base}/${encodeURIComponent(row.id)}`} className="font-medium text-primary hover:underline">{row.name}</Link><span className="text-[13px] text-muted-foreground"> · {word(TYPE_LABEL, row.type)}</span></span>
-            <Reasons reasons={row.reasons} />
-          </li>)}
-        </ul>}
+      <Section title={t('Needing attention')} testId="customers-attention" action={d.totals.needingAttention > Math.min(5, d.attention.length) ? <Link href={`${base}/list?attention=any`} className="inline-flex min-h-[44px] items-center text-[15px] font-medium text-accent hover:underline sm:min-h-0">{tf('Show all {n}', { n: d.totals.needingAttention })}</Link> : undefined}>
+        {d.attention.length === 0 ? <p className="text-[15px] text-muted-foreground">{t('Nobody needs attention right now.')}</p> : <Rows>{d.attention.slice(0, 5).map((row) => <Row key={row.id} lead={<Lead kind={typeKind(row.type)} />} title={row.name} line={<>{word(TYPE_LABEL, row.type)}<span className="mt-1 block"><Reasons reasons={row.reasons} /></span></>} href={`${base}/${encodeURIComponent(row.id)}`} testId={`attention-${row.id}`} />)}</Rows>}
       </Section>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-3" data-testid="customers-totals">
         <Stat name={t('Bills past due')} value={d.totals.overdue} tone={d.totals.overdue ? 'bad' : undefined} />
@@ -175,6 +175,7 @@ export function CustomersDashboardPage() {
             note={Object.values(d.byCountry).reduce((a, b) => a + b, 0) > d.totals.customers ? t('A company that works in two countries is counted in each.') : undefined} />
         </div>
       </Section>
+      <p><button type="button" className={quiet} onClick={() => void exportAll()} data-testid="button-customers-csv"><Download size={16} aria-hidden /> {t('Download CSV')}</button></p>
     </>}
   </Page>;
 }
@@ -249,12 +250,15 @@ export function CustomersListPage() {
         <button className={quiet}>{t('Search')}</button>
       </form>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className={quiet} aria-expanded={showFilters} aria-controls="customer-filters" onClick={() => setShowFilters(!showFilters)} data-testid="button-show-filters">
-          <SlidersHorizontal size={14} aria-hidden /> {filtersOn ? tf('Filters and sort ({n} on)', { n: filtersOn }) : t('Filters and sort')}
+        <button type="button" className={quiet} aria-haspopup="dialog" onClick={() => setShowFilters(true)} data-testid="button-show-filters">
+          <SlidersHorizontal size={16} aria-hidden /> {filtersOn ? tf('Filters and sort ({n} on)', { n: filtersOn }) : t('Filters and sort')}
         </button>
         {anyFilter && <button type="button" className={quiet} onClick={() => navigate(`${base}/list`, { replace: true })}>{t('Clear filters')}</button>}
       </div>
-      <div id="customer-filters" className={`${showFilters ? 'grid' : 'hidden'} grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3`}>
+    </section>
+    {showFilters && <Sheet title={t('Filters and sort')} onClose={() => setShowFilters(false)} testId="customer-filters"
+      footer={<button type="button" className={`${mainButton} sm:w-full`} onClick={() => setShowFilters(false)} data-testid="button-show-customers">{list ? tf('Show {n}', { n: list.total }) : t('Show the list')}</button>}>
+      <div className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2">
         {select('type', t('Type'), (facets?.types ?? []).map((k) => [k, word(TYPE_LABEL, k)]))}
         {select('status', t('Status'), (facets?.statuses ?? []).map((k) => [k, word(STATUS_LABEL, k)]))}
         {select('country', t('Country'), [...COUNTRIES.map((c) => [c.code, t(c.name)] as [string, string]), ['unknown', t('Not known')]])}
@@ -262,61 +266,45 @@ export function CustomersListPage() {
         {select('tag', t('Tag'), (facets?.tags ?? []).map((k) => [k, k]))}
         {select('attention', t('Needs attention'), [['any', t('Any reason')], ...Object.entries(ATTENTION_LABEL).filter(([k]) => team || k === 'inactive' || k === 'unpaid').map(([k, v]) => [k, t(v)] as [string, string])])}
       </div>
-      <div className={`${showFilters ? 'flex' : 'hidden'} flex-wrap items-end gap-2`}>
+      <div className="space-y-3 border-t border-border pt-5">
         <label className="block"><span className={label}>{t('Sort by')}</span>
           <select className={field} value={filters.sort ?? 'name'} onChange={(e) => set({ sort: e.target.value })} data-testid="filter-sort">
             {Object.entries(SORT_LABEL).filter(([k]) => team || k !== 'type').map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}
           </select>
         </label>
         <button type="button" className={quiet} onClick={() => set({ dir: filters.dir === 'desc' ? undefined : 'desc' })} data-testid="button-sort-direction">
-          <ArrowDownUp size={14} aria-hidden /> {filters.dir === 'desc' ? t('Highest or latest first') : t('Lowest or earliest first')}
+          <ArrowDownUp size={16} aria-hidden /> {filters.dir === 'desc' ? t('Highest or latest first') : t('Lowest or earliest first')}
         </button>
       </div>
-    </section>
+    </Sheet>}
 
     {!list ? (data.error ? null : <Loading />) : <>
-      <p className="text-[14px] text-muted-foreground" role="status">{tf('{n} found', { n: list.total })}</p>
-      {list.rows.length === 0 ? <p className="text-[14px] text-muted-foreground">{anyFilter ? t('No customers match these filters.') : team ? t('No companies yet.') : t('No brand has booked your screens yet.')}</p>
-        : <div className={`${card} overflow-x-auto p-0 max-md:px-4`}>
-          <table className="stack-table stack-until-lg w-full min-w-[760px] text-[14px]" data-testid="customers-table">
-            <thead><tr className="text-start text-muted-foreground">
-              <th className="p-3 text-start font-medium">{t('Name')}</th>
-              <th className="p-3 text-start font-medium">{t('Stage')}</th>
-              <th className="p-3 text-start font-medium">{t('Country')}</th>
-              <th className="p-3 text-end font-medium">{t('Bookings')}</th>
-              <th className="p-3 text-end font-medium">{valueLabel(team)}</th>
-              <th className="p-3 text-start font-medium">{t('Last activity')}</th>
-              <th className="p-3 text-start font-medium">{t('Tags')}</th>
-            </tr></thead>
-            <tbody>{list.rows.map((row) => <CustomerLine key={row.id} row={row} base={base} team={team} />)}</tbody>
-          </table>
-        </div>}
+      <p className="text-[15px] text-muted-foreground" role="status">{tf('{n} found', { n: list.total })}</p>
+      {list.rows.length === 0 ? <Empty kind={THINGS.company} title={anyFilter ? t('No customers match these filters.') : team ? t('No companies yet.') : t('No brand has booked your screens yet.')}>{anyFilter && <button type="button" className={quiet} onClick={() => navigate(`${base}/list`, { replace: true })}>{t('Clear filters')}</button>}</Empty>
+        : <>
+          <p className="text-[14px] text-muted-foreground">{team ? t('The amount is what was paid so far.') : t('The amount is the value of confirmed bookings.')}</p>
+          <Rows testId="customers-table">{list.rows.map((row) => <CustomerLine key={row.id} row={row} base={base} />)}</Rows>
+        </>}
       {list.pages > 1 && <nav className="flex items-center justify-between gap-2" aria-label={t('Pages')}>
         <button type="button" className={quiet} disabled={list.page <= 1} onClick={() => set({ page: list.page - 1 })}><ChevronLeft size={14} className="rtl:rotate-180" aria-hidden /> {t('Previous')}</button>
-        <span className="text-[14px] text-muted-foreground">{tf('Page {page} of {pages}', { page: list.page, pages: list.pages })}</span>
+        <span className="text-[15px] text-muted-foreground">{tf('Page {page} of {pages}', { page: list.page, pages: list.pages })}</span>
         <button type="button" className={quiet} disabled={list.page >= list.pages} onClick={() => set({ page: list.page + 1 })}>{t('Next')} <ChevronRight size={14} className="rtl:rotate-180" aria-hidden /></button>
       </nav>}
     </>}
   </Page>;
 }
 
-/** What the money column adds up: paid invoices for the team, confirmed bookings on a screen owner's screens. */
-const valueLabel = (team: boolean) => (team ? t('Paid so far') : t('Confirmed value'));
-
-function CustomerLine({ row, base, team }: { row: CustomerRow; base: string; team: boolean }) {
-  return <tr className="border-t border-border align-top" data-testid={`customer-row-${row.id}`}>
-    <td className="p-3"><span className="block">
-      <Link href={`${base}/${encodeURIComponent(row.id)}`} className="inline-flex min-h-[44px] items-center font-semibold text-primary hover:underline md:min-h-0">{row.name}</Link>
-      <span className="block text-[13px] text-muted-foreground">{word(TYPE_LABEL, row.type)} · {word(STATUS_LABEL, row.status)}</span>
+/** One customer: who they are, what needs someone, and what they booked. The row opens everything else. */
+function CustomerLine({ row, base }: { row: CustomerRow; base: string }) {
+  const comma = siteLang() === 'ar' ? '، ' : ', ';
+  return <Row testId={`customer-row-${row.id}`} href={`${base}/${encodeURIComponent(row.id)}`} lead={<Lead kind={typeKind(row.type)} />} title={row.name}
+    line={<>
+      <span className="block">{[word(TYPE_LABEL, row.type), word(STAGE_LABEL, row.stage), row.status === 'active' ? '' : word(STATUS_LABEL, row.status), row.countries.map(countryWord).join(comma)].filter(Boolean).join(' · ')}</span>
+      <span className="block">{tf('Bookings: {n}', { n: row.bookings })}{row.lastActivityAt ? ` · ${tf('last activity {date}', { date: day(row.lastActivityAt) })}` : ''}</span>
+      {row.tags.length > 0 && <span className="block">{row.tags.join(comma)}</span>}
       {row.attention.length > 0 && <span className="mt-1 block"><Reasons reasons={row.attention} /></span>}
-    </span></td>
-    <td data-label={t('Stage')} className="p-3">{word(STAGE_LABEL, row.stage)}</td>
-    <td data-label={t('Country')} className="p-3">{row.countries.length ? row.countries.map(countryWord).join(', ') : t('None yet')}</td>
-    <td data-label={t('Bookings')} className="p-3 text-end tabular-nums">{row.bookings}</td>
-    <td data-label={valueLabel(team)} className="whitespace-nowrap p-3 text-end tabular-nums">{money(row.value, currencyOfCountry(row.countries[0]))}</td>
-    <td data-label={t('Last activity')} className="whitespace-nowrap p-3">{day(row.lastActivityAt)}</td>
-    <td data-label={t('Tags')} data-empty={row.tags.length ? undefined : 'true'} className="p-3 text-muted-foreground">{row.tags.join(siteLang() === 'ar' ? '، ' : ', ')}</td>
-  </tr>;
+    </>}
+    end={<span className="text-[15px] font-semibold tabular-nums">{money(row.value, currencyOfCountry(row.countries[0]))}</span>} />;
 }
 
 // ------------------------------------------------------------------ one customer
@@ -338,7 +326,7 @@ export function CustomerProfilePage({ id }: { id: string }) {
     ...(p.screens && p.screens.length ? [['screens', t('Screens'), p.screens.length] as [Tab, string, number]] : []),
     ['notes', t('Activity and notes'), p.notes.length],
   ] : [];
-  const back = <Link href={`${base}/list`} className="inline-flex items-center gap-1 text-[14px] font-medium text-primary hover:underline"><ChevronLeft size={14} className="rtl:rotate-180" aria-hidden /> {team ? t('All companies') : t('Your customers')}</Link>;
+  const back = <Link href={`${base}/list`} className="inline-flex items-center gap-1 text-[15px] font-medium text-accent hover:underline"><ChevronLeft size={14} className="rtl:rotate-180" aria-hidden /> {team ? t('All companies') : t('Your customers')}</Link>;
 
   return <Page testId="customer-profile" title={p?.customer.name ?? t('Customer')}
     intro={p ? `${word(TYPE_LABEL, p.customer.type)} · ${word(STATUS_LABEL, p.customer.status)} · ${tf('customer since {date}', { date: day(p.customer.createdAt) })}` : undefined}>
@@ -348,8 +336,8 @@ export function CustomerProfilePage({ id }: { id: string }) {
       <div role="tablist" aria-label={t('Customer sections')} className="-mx-1 flex flex-wrap gap-1 border-b border-border px-1">
         {tabs.map(([key, name, count]) => <button key={key} type="button" role="tab" aria-selected={tab === key} id={`tab-${key}`} aria-controls={`panel-${key}`}
           onClick={() => setTab(key)} data-testid={`tab-${key}`}
-          className={`-mb-px min-h-[44px] shrink-0 border-b-2 px-3 py-2.5 text-[14px] font-medium transition ${tab === key ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>
-          {name}{count !== null ? <span className="ms-1.5 rounded-full bg-muted px-1.5 text-[12px] tabular-nums">{count}</span> : null}
+          className={`-mb-px min-h-[44px] shrink-0 border-b-2 px-3 py-2.5 text-[15px] font-medium transition ${tab === key ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>
+          {name}{count !== null ? <span className="ms-1.5 rounded-full bg-muted px-1.5 text-[13px] tabular-nums">{count}</span> : null}
         </button>)}
       </div>
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="space-y-6">
@@ -383,8 +371,8 @@ function Overview({ profile, onChanged }: { profile: CustomerProfile; onChanged:
     <div className="grid gap-4 lg:grid-cols-2">
       <StageAndTags profile={profile} onChanged={onChanged} />
       {profile.onboarding && <section className={card} data-testid="customer-onboarding">
-        <h2 className="text-[14px] font-semibold">{t('Onboarding')}</h2>
-        <ul className="mt-3 space-y-2 text-[14px]">{profile.onboarding.map((step) => <li key={step.id} className="flex items-start justify-between gap-3">
+        <h2 className="text-[16px] font-semibold">{t('Onboarding')}</h2>
+        <ul className="mt-3 space-y-2 text-[15px]">{profile.onboarding.map((step) => <li key={step.id} className="flex items-start justify-between gap-3">
           <span className={step.done ? '' : 'text-muted-foreground'}>{step.done ? '✓' : '○'} {t(STEP_LABEL[step.id] ?? step.id)}</span>
           {step.at && <span className="shrink-0 text-[13px] text-muted-foreground">{day(step.at)}</span>}
         </li>)}</ul>
@@ -413,12 +401,12 @@ function StageAndTags({ profile, onChanged }: { profile: CustomerProfile; onChan
     } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
   };
   if (!profile.canEdit.profile) return <section className={card} data-testid="customer-stage">
-    <h2 className="text-[14px] font-semibold">{t('Stage and tags')}</h2>
+    <h2 className="text-[16px] font-semibold">{t('Stage and tags')}</h2>
     <div className="mt-3 flex flex-wrap gap-1.5"><Pill tone={stageTone(c.stage)}>{word(STAGE_LABEL, c.stage)}</Pill>{c.tags.map((tag) => <Pill key={tag}>{tag}</Pill>)}</div>
     <p className="mt-3 text-[13px] text-muted-foreground">{t('Only managers in your company can change the stage or tags.')}</p>
   </section>;
   return <form className={`${card} space-y-3`} onSubmit={save} data-testid="customer-stage">
-    <h2 className="text-[14px] font-semibold">{t('Stage and tags')}</h2>
+    <h2 className="text-[16px] font-semibold">{t('Stage and tags')}</h2>
     <label className="block"><span className={label}>{t('Stage')}</span>
       <select className={field} value={stage} onChange={(e) => setStage(e.target.value)} data-testid="select-customer-stage">
         <option value="">{c.stageSet ? t('Worked out from what they did') : tf('Worked out from what they did ({stage})', { stage: word(STAGE_LABEL, c.stage) })}</option>
@@ -429,17 +417,14 @@ function StageAndTags({ profile, onChanged }: { profile: CustomerProfile; onChan
       <input className={field} value={tags} onChange={(e) => setTags(e.target.value)} maxLength={400} placeholder={t('e.g. Ramadan, VIP')} data-testid="input-customer-tags" />
     </label>
     <Problem text={problem} />
-    {saved && <p className="text-[14px] text-emerald-600" role="status">{saved}</p>}
+    {saved && <p className="text-[15px] text-emerald-600" role="status">{saved}</p>}
     <button className={primary} disabled={busy} data-testid="button-save-customer">{busy ? t('Saving…') : t('Save')}</button>
   </form>;
 }
 
 function People({ people }: { people: NonNullable<CustomerProfile['contacts']> }) {
-  if (people.length === 0) return <p className="text-[14px] text-muted-foreground">{t('Nobody from this company has an account yet.')}</p>;
-  return <div className={`${card} overflow-x-auto p-0 max-md:px-4`}><table className="stack-table stack-until-lg w-full min-w-[520px] text-[14px]" data-testid="customer-people">
-    <thead><tr className="text-muted-foreground"><th className="p-3 text-start font-medium">{t('Name')}</th><th className="p-3 text-start font-medium">{t('Email')}</th><th className="p-3 text-start font-medium">{t('Roles')}</th></tr></thead>
-    <tbody>{people.map((person) => <tr key={person.email} className="border-t border-border"><td className="p-3 font-semibold">{person.name}</td><td data-label={t('Email')} className="break-all p-3"><span dir="ltr">{person.email}</span></td><td data-label={t('Roles')} className="p-3">{person.roles.map((role) => t(role)).join(', ')}</td></tr>)}</tbody>
-  </table></div>;
+  if (people.length === 0) return <p className="text-[15px] text-muted-foreground">{t('Nobody from this company has an account yet.')}</p>;
+  return <Rows testId="customer-people">{people.map((person) => <Row key={person.email} lead={<Lead kind={THINGS.person} />} title={person.name} line={<bdi dir="ltr">{person.email}</bdi>} end={<span className="text-muted-foreground">{person.roles.map((role) => t(role)).join(siteLang() === 'ar' ? '، ' : ', ')}</span>} />)}</Rows>;
 }
 
 /** Read-only: the rate is set on the Commission page, as before. */
@@ -449,47 +434,33 @@ function Deal({ deal }: { deal: NonNullable<CustomerProfile['deals']> }) {
       <Stat name={deal.kind === 'owner' ? t('Standard owner commission') : t('Standard brand fee')} value={`${deal.standardPercent}%`} />
       <Stat name={t('This company\'s own rate')} value={deal.ownPercent === null ? t('None, standard rate') : `${deal.ownPercent}%`} tone={deal.ownPercent === null ? undefined : 'good'} />
     </div>
-    {deal.note && <p className="mt-3 text-[14px]">{deal.note}</p>}
+    {deal.note && <p className="mt-3 text-[15px]">{deal.note}</p>}
     {deal.setBy && <p className="mt-1 text-[13px] text-muted-foreground">{tf('Set by {name}, {when}', { name: deal.setBy, when: when(deal.setAt) })}</p>}
     <Link href="/admin/commission" className={`${quiet} mt-4`}>{t('Change on the Commission page')}</Link>
   </section>;
 }
 
 function Bookings({ profile }: { profile: CustomerProfile }) {
-  if (profile.bookings.length === 0) return <p className="text-[14px] text-muted-foreground">{t('No bookings yet.')}</p>;
+  if (profile.bookings.length === 0) return <p className="text-[15px] text-muted-foreground">{t('No bookings yet.')}</p>;
   return <>
     {profile.level === 'company' && <p className="text-[13px] text-muted-foreground">{t('Only the part of each booking on your own screens is shown.')}</p>}
-    <div className={`${card} overflow-x-auto p-0 max-md:px-4`}><table className="stack-table stack-until-lg w-full min-w-[640px] text-[14px]" data-testid="customer-bookings">
-      <thead><tr className="text-muted-foreground"><th className="p-3 text-start font-medium">{t('Booking')}</th><th className="p-3 text-start font-medium">{t('Dates')}</th><th className="p-3 text-end font-medium">{t('Screens')}</th><th className="p-3 text-end font-medium">{t('Amount')}</th><th className="p-3 text-start font-medium">{t('Status')}</th></tr></thead>
-      <tbody>{profile.bookings.map((b) => <tr key={b.id} className="border-t border-border">
-        <td className="p-3"><span className="block"><b>{b.title}</b><span className="block text-[13px] text-muted-foreground">{tf('Made {date}', { date: day(b.createdAt) })}</span></span></td>
-        <td data-label={t('Dates')} className="whitespace-nowrap p-3">{day(b.from)} – {day(b.to)}</td>
-        <td data-label={t('Screens')} className="p-3 text-end tabular-nums">{b.screens}</td>
-        <td data-label={t('Amount')} className="whitespace-nowrap p-3 text-end tabular-nums">{aed(b.amount, b.currency)}</td>
-        <td data-label={t('Status')} className="p-3"><div className="flex flex-wrap gap-1"><Pill tone={b.status === 'confirmed' ? 'good' : b.status === 'held' ? 'wait' : 'plain'}>{word(BOOKING_LABEL, b.status)}</Pill>{b.payment && <Pill tone={b.payment === 'paid' ? 'good' : b.payment === 'overdue' ? 'bad' : 'wait'}>{word(PAYMENT_LABEL, b.payment)}</Pill>}</div></td>
-      </tr>)}</tbody>
-    </table></div>
+    <Rows testId="customer-bookings">{profile.bookings.map((b) => <Row key={b.id} lead={<Lead kind={THINGS.ad} />} title={b.title}
+      line={<><span className="block">{tf('{from} to {to}', { from: day(b.from), to: day(b.to) })} · {tf('Screens: {n}', { n: b.screens })}</span><span className="block">{tf('Made {date}', { date: day(b.createdAt) })}</span>
+        <span className="mt-1 flex flex-wrap gap-1"><Pill tone={b.status === 'confirmed' ? 'good' : b.status === 'held' ? 'wait' : 'plain'}>{word(BOOKING_LABEL, b.status)}</Pill>{b.payment && <Pill tone={b.payment === 'paid' ? 'good' : b.payment === 'overdue' ? 'bad' : 'wait'}>{word(PAYMENT_LABEL, b.payment)}</Pill>}</span></>}
+      end={<b className="text-[15px] font-semibold tabular-nums">{aed(b.amount, b.currency)}</b>} />)}</Rows>
   </>;
 }
 
 function SupportRequests({ rows }: { rows: NonNullable<CustomerProfile['support']> }) {
   return <>
-    {rows.length === 0 ? <p className="text-[14px] text-muted-foreground">{t('No support requests.')}</p> : <ul className={`${card} divide-y divide-border p-0`} data-testid="customer-support">
-      {rows.map((row) => <li key={row.id} className="flex flex-wrap items-start justify-between gap-2 p-4 text-[14px]">
-        <div><b>{row.subject}</b><div className="text-[13px] text-muted-foreground">{tf('Opened {date}', { date: day(row.createdAt) })} · {tf('Updated {date}', { date: day(row.updatedAt) })}</div></div>
-        <Pill tone={row.status === 'open' ? 'wait' : 'plain'}>{word(TICKET_LABEL, row.status)}</Pill>
-      </li>)}
-    </ul>}
+    {rows.length === 0 ? <p className="text-[15px] text-muted-foreground">{t('No support requests.')}</p> : <Rows testId="customer-support">{rows.map((row) => <Row key={row.id} lead={<Lead kind={THINGS.help} />} title={row.subject} line={`${tf('Opened {date}', { date: day(row.createdAt) })} · ${tf('Updated {date}', { date: day(row.updatedAt) })}`} end={<Pill tone={row.status === 'open' ? 'wait' : 'plain'}>{word(TICKET_LABEL, row.status)}</Pill>} />)}</Rows>}
     <Link href="/support-inbox" className={quiet}>{t('Open the support inbox')}</Link>
   </>;
 }
 
 function Screens({ rows }: { rows: NonNullable<CustomerProfile['screens']> }) {
-  return <div className={`${card} overflow-x-auto p-0 max-md:px-4`}><table className="stack-table stack-until-lg w-full min-w-[520px] text-[14px]" data-testid="customer-screens">
-    <thead><tr className="text-muted-foreground"><th className="p-3 text-start font-medium">{t('Screen')}</th><th className="p-3 text-start font-medium">{t('Area')}</th><th className="p-3 text-start font-medium">{t('Country')}</th><th className="p-3 text-start font-medium">{t('Permit')}</th></tr></thead>
-    <tbody>{rows.map((s) => <tr key={s.id} className="border-t border-border"><td className="p-3 font-semibold">{s.name}</td><td data-label={t('Area')} className="p-3">{s.area}</td><td data-label={t('Country')} className="p-3">{countryWord(s.country)}</td>
-      <td data-label={t('Permit')} className="p-3"><Pill tone={s.permit === 'accepted' ? 'good' : s.permit === 'refused' ? 'bad' : 'wait'}>{word(PERMIT_LABEL, s.permit)}</Pill></td></tr>)}</tbody>
-  </table></div>;
+  return <Rows testId="customer-screens">{rows.map((s) => <Row key={s.id} lead={<Lead kind={placeKind(s.name, s.area)} />} title={s.name} line={`${s.area} · ${countryWord(s.country)}`}
+    end={<><span className="text-[13px] text-muted-foreground">{t('Permit')}</span><Pill tone={s.permit === 'accepted' ? 'good' : s.permit === 'refused' ? 'bad' : 'wait'}>{word(PERMIT_LABEL, s.permit)}</Pill></>} />)}</Rows>;
 }
 
 function Notes({ profile, customerId, base, onChanged }: { profile: CustomerProfile; customerId: string; base: string; onChanged: () => Promise<unknown> }) {
@@ -512,16 +483,16 @@ function Notes({ profile, customerId, base, onChanged }: { profile: CustomerProf
         <Problem text={problem} />
         <button className={primary} disabled={busy || text.trim().length < 2} data-testid="button-add-note">{busy ? t('Saving…') : t('Add note')}</button>
       </form>}
-      <h2 className="text-[14px] font-semibold">{t('Notes')}</h2>
-      {profile.notes.length === 0 ? <p className="text-[14px] text-muted-foreground">{t('No notes yet.')}</p> : <ul className="divide-y divide-border rounded-xl border border-card-border bg-card" data-testid="customer-notes">
+      <h2 className="text-[16px] font-semibold">{t('Notes')}</h2>
+      {profile.notes.length === 0 ? <p className="text-[15px] text-muted-foreground">{t('No notes yet.')}</p> : <ul className="divide-y divide-border rounded-xl border border-card-border bg-card" data-testid="customer-notes">
         {profile.notes.map((note) => <li key={note.id} className="px-4 py-3 sm:px-5">
-          <p className="whitespace-pre-wrap break-words text-[14px]">{note.body}</p>
+          <p className="whitespace-pre-wrap break-words text-[16px]">{note.body}</p>
           <div className="mt-1 text-[13px] text-muted-foreground">{note.by} · {when(note.at)}</div>
         </li>)}
       </ul>}
     </section>
     <section className={card} data-testid="customer-activity">
-      <h2 className="mb-3 text-[14px] font-semibold">{t('Activity')}</h2>
+      <h2 className="mb-3 text-[16px] font-semibold">{t('Activity')}</h2>
       <ActivityList items={profile.activity} base={base} showName={false} />
     </section>
   </div>;

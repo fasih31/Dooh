@@ -55,15 +55,15 @@ export function ScreenPhotos({ row, onSaved }: { row: ListingRow; onSaved: () =>
     try { await removeScreenMedia(row.screenId, url); onSaved(); } catch (error) { setProblem(errorText(error)); } finally { setBusy(''); }
   };
   return <div className="space-y-4" data-testid={`media-${row.screenId}`}>
-    <p className="text-[14px] text-muted-foreground">{t('Brands see these on the marketplace. Show the screen in its place, in daylight if you can.')}</p>
+    <p className="text-[15px] text-muted-foreground">{t('Brands see these on the marketplace. Show the screen in its place, in daylight if you can.')}</p>
     {(photos.length > 0 || row.videoUrl) && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       {photos.map((url, i) => <figure key={url} className="overflow-hidden rounded-lg bg-muted/50">
         <img src={apiUrl(url)} alt={tf('Photo {n} of {name}', { name: row.name, n: i + 1 })} className="aspect-[16/10] w-full object-cover" loading="lazy" />
-        <button type="button" className="flex min-h-[44px] w-full items-center justify-center text-[14px] text-muted-foreground hover:text-destructive" onClick={() => void drop(url)} disabled={Boolean(busy)} aria-label={tf('Remove photo {n}', { n: i + 1 })}>{t('Remove')}</button>
+        <button type="button" className="flex min-h-[44px] w-full items-center justify-center text-[15px] text-muted-foreground hover:text-destructive" onClick={() => void drop(url)} disabled={Boolean(busy)} aria-label={tf('Remove photo {n}', { n: i + 1 })}>{t('Remove')}</button>
       </figure>)}
       {row.videoUrl && <figure className="overflow-hidden rounded-lg bg-muted/50">
         <video src={apiUrl(row.videoUrl)} className="aspect-[16/10] w-full object-cover" muted playsInline controls preload="metadata" aria-label={tf('Video of {name}', { name: row.name })} />
-        <button type="button" className="flex min-h-[44px] w-full items-center justify-center text-[14px] text-muted-foreground hover:text-destructive" onClick={() => void drop(row.videoUrl!)} disabled={Boolean(busy)} aria-label={t('Remove the video')}>{t('Remove')}</button>
+        <button type="button" className="flex min-h-[44px] w-full items-center justify-center text-[15px] text-muted-foreground hover:text-destructive" onClick={() => void drop(row.videoUrl!)} disabled={Boolean(busy)} aria-label={t('Remove the video')}>{t('Remove')}</button>
       </figure>}
     </div>}
     <div className="flex flex-wrap items-center gap-2">
