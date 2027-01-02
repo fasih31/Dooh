@@ -1035,8 +1035,9 @@ export const withState = (row: StoredRecord<Invoice>) => ({ ...row, data: { ...r
  * screen owners are between ORKIVA, the government and the owners, so they never reach a brand.
  */
 export function invoiceForBrand<T extends StoredRecord<Invoice>>(row: T): T {
-  const { governmentShareRate: _share, feeRate: _fee, reviewAuthority: _who, ...data } = row.data;
-  return { ...row, data: { ...data, lines: row.data.lines.map(brandLine) } as unknown as Invoice };
+  const { governmentShareRate: _share, feeRate: _fee, reviewAuthority: _who, paymentTry, ...data } = row.data;
+  // How the finance team found out what became of a payment is theirs alone.
+  return { ...row, data: { ...data, ...(paymentTry ? { paymentTry: { at: paymentTry.at, by: paymentTry.by } } : {}), lines: row.data.lines.map(brandLine) } as unknown as Invoice };
 }
 
 /** Whether a brand can pay online here. Without a payment provider, invoices are paid by bank transfer. */

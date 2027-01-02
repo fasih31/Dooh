@@ -2,7 +2,7 @@
   "A valid resource id is required": "يلزم معرّف مورد صالح",
   "A valid ORKIVA session is required": "يلزم وجود جلسة ORKIVA صالحة",
   "Resource not found": "المورد غير موجود",
-  "This moved. Book screens from the screen map, pay from Pay and invoices, list screens from My screens, and invite colleagues from Team.": "انتقلت هذه الخدمة. احجز الشاشات من خريطة الشاشات، وادفع من صفحة الدفع والفواتير، وأضف شاشاتك من صفحة شاشاتي، وادعُ زملاءك من صفحة الفريق.",
+  "This moved. Book screens from the screen map, pay from Bills, list screens from Your screens, and invite colleagues from Team.": "انتقلت هذه الخدمة. احجز الشاشات من خريطة الشاشات، وادفع من صفحة الفواتير، وأضف شاشاتك من صفحة شاشاتك، وادعُ زملاءك من صفحة الفريق.",
   "Saving workspace preferences requires PostgreSQL": "يتطلب حفظ تفضيلات مساحة العمل قاعدة بيانات PostgreSQL",
   "Fill in the workspace name, the main market and every preference.": "املأ اسم مساحة العمل والسوق الرئيسي وكل التفضيلات.",
   "Saving planner drafts requires PostgreSQL": "يتطلب حفظ مسودات المخطِّط قاعدة بيانات PostgreSQL",

@@ -630,7 +630,7 @@ async function decideSubmissionNow(session: SessionClaims, id: string, input: Re
     for (const screen of screens.values()) {
       const cover = permitStatus(screen) === "valid" ? permitCover(screen) : null;
       if (cover && Date.parse(found.data.validTo) > cover.until + 60_000)
-        throw new GovernanceError(409, "SCREEN_PERMIT_ENDS", `${screen.name}'s permit ends on ${cover.lastDay}, before this ad does. Refuse the ad and say so, and the brand can book other dates.`);
+        throw new GovernanceError(409, "SCREEN_PERMIT_ENDS", `${screen.name}'s permit ends on ${cover.lastDay}, before this ad does. ${screen.permitReview === "pending" ? "Its new permit is waiting for you: check that first, then this ad." : "Refuse the ad and say so, and the brand can book other dates."}`);
     }
     const approval = await issueApproval(session, {
       creativeId: found.data.creativeId, screens: found.data.screens,

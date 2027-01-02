@@ -2127,7 +2127,7 @@ router.use((req, res, next) => {
   if (process.env.ORKIVA_REFERENCE_BUILD === "true" || req.method === "GET") return next();
   if (!RETIRED_OUTSIDE_REFERENCE.some((pattern) => pattern.test(req.path))) return next();
   return res.status(410).json({
-    error: "This moved. Book screens from the screen map, pay from Pay and invoices, list screens from My screens, and invite colleagues from Team.",
+    error: "This moved. Book screens from the screen map, pay from Bills, list screens from Your screens, and invite colleagues from Team.",
     code: "MOVED_TO_MARKETPLACE",
   });
 });

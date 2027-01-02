@@ -24,6 +24,9 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS governance_approvals_creative_idx ON gov
 -- next
 CREATE INDEX CONCURRENTLY IF NOT EXISTS orkiva_records_lines_idx ON orkiva_records USING gin ((data->'lines') jsonb_path_ops) WHERE kind IN ('booking', 'invoice');
 -- next
+-- Screens accepted since 0015 without their last accepted day: a renewal sent in must not stop what the permit still covers.
+UPDATE governance_screens SET accepted_until = permit_expires_on WHERE permit_review = 'accepted' AND accepted_until IS NULL;
+-- next
 INSERT INTO orkiva_schema_migrations(version)
 VALUES ('0030_faster_reads')
 ON CONFLICT DO NOTHING;

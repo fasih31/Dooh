@@ -2,7 +2,7 @@
 // and earns only what is theirs.
 import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { runAdEndSweep } from "../ad-ends";
+import { EARLIER_BILLS, unpaidUntil, runAdEndSweep } from "../ad-ends";
 import { listBookings, listInvoices, markInvoicePaid, ownerEarnings, payInvoice, type Booking } from "../commerce";
 import { setCheckSettings } from "../company-checks";
 
@@ -13,6 +13,7 @@ import { daysPass } from "./support/money";
 
 process.env["ORKIVA_AI_DISABLED"] = "true";
 process.env["ORKIVA_REFERENCE_BUILD"] = "true";
+EARLIER_BILLS.issuedBefore = 0;
 beforeEach(freshStores);
 
 const waiting = (screens: string[], from: string, to: string, by = brand) => submitAd(by, { title: "Launch", dataUrl: picture(), screens, validFrom: from, validTo: to });
@@ -89,6 +90,20 @@ test("a brand approved on the day its ad starts still has a day to pay", async (
   assert.equal((await runAdEndSweep(new Date(Date.now() + 0.9 * DAY))).unpaid, 0);
   assert.equal((await runAdEndSweep(new Date(Date.now() + 1.1 * DAY))).unpaid, 1);
   assert.equal((await ad(sent.id)).status, "cancelled");
+});
+
+test("with bank transfer only, a late bill gets three days, and a bill from before the rule keeps its screens until the day set for it", () => {
+  const bill = { dueOn: inDays(0).slice(0, 10), from: inDays(0.01), to: inDays(30), issuedAt: inDays(0), country: "AE" as const };
+  const days = () => (unpaidUntil(bill) - Date.parse(bill.issuedAt)) / DAY;
+  assert.ok(Math.abs(days() - 1) < 0.01);
+  process.env["ORKIVA_REFERENCE_BUILD"] = "false";
+  const provider = process.env["PAYMENT_PROVIDER_URL"];
+  delete process.env["PAYMENT_PROVIDER_URL"];
+  try { assert.ok(Math.abs(days() - 3) < 0.01); } finally { process.env["ORKIVA_REFERENCE_BUILD"] = "true"; if (provider) process.env["PAYMENT_PROVIDER_URL"] = provider; }
+  const kept = EARLIER_BILLS.keptUntil;
+  EARLIER_BILLS.issuedBefore = Date.now() + DAY;
+  EARLIER_BILLS.keptUntil = Date.now() + 10 * DAY;
+  try { assert.ok(Math.abs(days() - 10) < 0.01); } finally { EARLIER_BILLS.issuedBefore = 0; EARLIER_BILLS.keptUntil = kept; }
 });
 
 test("a company nobody has checked can hold twenty screens before paying, and a checked one is never stopped by one big booking", async () => {

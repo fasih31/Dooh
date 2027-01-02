@@ -101,9 +101,9 @@ export function notifyNotPaidInTime(submission: StoredRecord<Submission>, lines:
 }
 
 /** Screens stopped during a paid ad, because of their permit or their owner: the brand hears which, and that the team checks the refund. */
-export function notifyScreensStopped(invoice: StoredRecord<Invoice>, lines: BookingLine[]) {
+export function notifyScreensStopped(invoice: StoredRecord<Invoice>, lines: BookingLine[], others: boolean) {
   return send(async () => (await emailsForOrganization(invoice.organizationId, [...BRAND_PORTALS]))
-    .map((to) => emails.screensStopped(to, invoice.data.title, lines.map((line) => line.screenName))));
+    .map((to) => emails.screensStopped(to, invoice.data.title, lines.map((line) => line.screenName), others)));
 }
 
 /** Everyone who runs the owner's account hears when its payout bank account changes, in case it wasn't them. */

@@ -8,7 +8,7 @@ import { createMemoryStore, governanceStore, setGovernanceStoreForTests } from "
 import { GovernanceError, manifestFor, pullApprovalAsReviewer, registerScreen, reviewPermit } from "../../governance/service";
 import { emails } from "../../email/templates";
 import { crmDashboard } from "../../crm/customers";
-import { runAdEndSweep } from "../ad-ends";
+import { EARLIER_BILLS, runAdEndSweep } from "../ad-ends";
 import { dayStart, localDate } from "../availability";
 import {
   adminOverview, bankDetailsFor, decidePayout, invoiceOverdue, listBookings, listInvoices, markInvoicePaid, ownerEarnings, payInvoice, quoteFor, requestPayout, setListing, splitOf, type Booking, type Invoice,
@@ -24,6 +24,7 @@ import { daysPass, givePayoutAccount, justSignedIn, TEST_IBAN, TEST_IBAN_SA } fr
 
 process.env["ORKIVA_AI_DISABLED"] = "true";
 process.env["ORKIVA_REFERENCE_BUILD"] = "true";
+EARLIER_BILLS.issuedBefore = 0;
 
 const session = (over: Partial<SessionClaims>): SessionClaims => ({
   sub: "usr-x", email: "x@demo", name: "X", initials: "X", role: "Regulator", portal: "compliance",

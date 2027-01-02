@@ -216,6 +216,38 @@ export async function openPulledRefund(
   return request;
 }
 
+/**
+ * A payment confirmed only after the ad should have started: the days it waited are asked back for the brand, and the
+ * team decides. Null when no whole day was lost, or when a request for this bill is open already.
+ */
+export async function openLatePaymentRefund(invoiceId: string, at = new Date()): Promise<StoredRecord<RefundRequest> | null> {
+  const records = recordStore();
+  const made = await withLock(`refund-invoice:${invoiceId}`, async () => {
+    const invoice = await records.get<Invoice>("invoice", invoiceId);
+    if (!invoice || invoice.status !== "paid") return null;
+    const data = invoice.data;
+    const lost = Math.floor((Math.min(at.getTime(), Date.parse(data.to)) - Date.parse(data.from)) / DAY);
+    if (lost < 1) return null;
+    if ((await records.list<RefundRequest>("refund_request", { organizationId: invoice.organizationId, limit: "all" })).some((row) => row.data.invoiceId === invoice.id)) return null;
+    const net = data.lines.reduce((sum, line) => sum + ((line.amountAed - (line.printAed ?? 0)) / Math.max(1, line.days)) * Math.min(line.days, lost), 0);
+    const suggestedAed = round2(Math.min(data.totalAed - creditedOf(data), net * (1 + (data.brandFeeRate ?? 0)) * (1 + (data.vatRate ?? 0))));
+    const now = at.toISOString();
+    const row: StoredRecord<RefundRequest> = {
+      kind: "refund_request", id: `rf-${randomBytes(6).toString("hex")}`, organizationId: invoice.organizationId, status: "open", createdAt: now, updatedAt: now,
+      data: {
+        invoiceId: invoice.id, invoiceNumber: data.einvoice?.number ?? null, submissionId: data.submissionId, title: data.title, brandName: data.brandName,
+        currency: data.currency ?? COUNTRIES[countryOr(data.country)].currency, from: data.from, to: data.to,
+        reason: "not_shown", note: `The payment was confirmed only after the ad should have started. Days it couldn't play: ${lost}. Worth ${suggestedAed.toFixed(2)} with fee and VAT.`,
+        suggestedAed, beforeStart: false, requestedBy: "ORKIVA", requestedAt: now,
+      },
+    };
+    await records.put(row);
+    return row;
+  });
+  if (made) await afterSave("late payment refund email", () => notifyRefundRequested(made.data.brandName, made.data.title, REASON_WORDS.not_shown, `${made.data.currency} ${(made.data.suggestedAed ?? 0).toLocaleString("en-US")}`));
+  return made;
+}
+
 /** Brands see their own requests; the team sees every one. An open one carries what it is worth now. */
 export async function listRefunds(session: SessionClaims): Promise<Array<StoredRecord<RefundRequest>>> {
   const space = spaceOf(session);

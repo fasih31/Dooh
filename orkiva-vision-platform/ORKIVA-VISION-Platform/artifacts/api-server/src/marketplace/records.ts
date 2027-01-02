@@ -204,20 +204,21 @@ const localQueues = new Map<string, Promise<unknown>>();
  * Run `work` while no other request holds the same key: two regulators deciding
  * the same ad, two brands booking the last slot, or a double press on Pay.
  * Inside one server a queue does it; across servers a Postgres advisory lock
- * does. The local queue comes first so waiters don't tie up database connections.
+ * does.
  */
-// Each lock holder keeps one pool connection for the advisory lock while its work borrows another.
-// Without a cap, as many holders as the pool has connections take them all and every one of them
-// waits for a connection that never frees up (VIS-03). So at most half of the pool, less a reserve
-// for ordinary requests, may hold a lock at once; the rest queue here without taking a connection.
-// A lock taken inside another lock's work does not take a second slot, so nesting cannot deadlock.
-const lockDepth = new AsyncLocalStorage<number>();
+// A request that holds locks keeps one pool connection for all of them, however many it takes, while its work borrows
+// others. At most half of the pool may be kept that way (VIS-03), and a request takes its place and its connection
+// before it queues for any key: otherwise it could sit in a key's queue holding nothing, in front of the one request
+// that holds the last place and needs that key next, and both would wait for ever.
+type PoolClient = { query: (text: string, values?: unknown[]) => Promise<unknown>; release: () => void };
+type Chain = { client: PoolClient; holds: number };
+const chains = new AsyncLocalStorage<Chain>();
 let lockHolders = 0;
 const lockSlotWaiters: Array<() => void> = [];
 function lockSlots(): number {
   const configured = (getPool() as unknown as { options?: { max?: number } }).options?.max ?? Number(process.env.DB_POOL_MAX ?? "10");
   const max = Number.isFinite(configured) && configured > 0 ? configured : 10;
-  return Math.max(1, Math.floor((Math.max(2, max) - 2) / 2));
+  return Math.max(1, Math.floor(max / 2));
 }
 function takeLockSlot(): Promise<void> {
   if (lockHolders < lockSlots()) { lockHolders++; return Promise.resolve(); }
@@ -228,26 +229,40 @@ function releaseLockSlot(): void {
   if (next) next(); else lockHolders = Math.max(0, lockHolders - 1);
 }
 
-export async function withLock<T>(key: string, work: () => Promise<T>): Promise<T> {
+/** Runs `work` when every earlier one in this server with the same key is over. */
+async function inTurn<T>(key: string, work: () => Promise<T>): Promise<T> {
   const before = localQueues.get(key) ?? Promise.resolve();
   let release!: () => void;
   const mine = new Promise<void>((resolve) => { release = resolve; });
   const chained = before.then(() => mine);
   localQueues.set(key, chained);
   await before.catch(() => undefined);
-  try {
-    if (!databaseConfigured()) return await work();
-    const depth = lockDepth.getStore() ?? 0;
-    if (depth === 0) await takeLockSlot();
-    try {
-      const client = await getPool().connect();
-      try {
-        await client.query("select pg_advisory_lock(hashtext($1))", [`orkiva:${key}`]);
-        try { return await lockDepth.run(depth + 1, work); } finally { await client.query("select pg_advisory_unlock(hashtext($1))", [`orkiva:${key}`]).catch(() => undefined); }
-      } finally { client.release(); }
-    } finally { if (depth === 0) releaseLockSlot(); }
-  } finally {
+  try { return await work(); } finally {
     release();
     if (localQueues.get(key) === chained) localQueues.delete(key);
+  }
+}
+
+export async function withLock<T>(key: string, work: () => Promise<T>): Promise<T> {
+  if (!databaseConfigured()) return inTurn(key, work);
+  // Inside another lock's work: the same connection takes this key too. Work left running after its lock ended starts anew.
+  const outer = chains.getStore();
+  if (outer && outer.holds > 0) return holdKey(outer, key, work);
+  await takeLockSlot();
+  let client: PoolClient;
+  try { client = await getPool().connect(); } catch (error) { releaseLockSlot(); throw error; }
+  return holdKey({ client, holds: 0 }, key, work);
+}
+
+async function holdKey<T>(chain: Chain, key: string, work: () => Promise<T>): Promise<T> {
+  chain.holds += 1;
+  try {
+    return await inTurn(key, async () => {
+      await chain.client.query("select pg_advisory_lock(hashtext($1))", [`orkiva:${key}`]);
+      try { return await chains.run(chain, work); } finally { await chain.client.query("select pg_advisory_unlock(hashtext($1))", [`orkiva:${key}`]).catch(() => undefined); }
+    });
+  } finally {
+    chain.holds -= 1;
+    if (chain.holds === 0) { chain.client.release(); releaseLockSlot(); }
   }
 }

@@ -72,7 +72,7 @@ const expected = {
     "Support",
   ],
   publisher: [
-    "My screens",
+    "Your screens",
     "Add a screen",
     "Bookings & pricing",
     "Revenue & payouts",

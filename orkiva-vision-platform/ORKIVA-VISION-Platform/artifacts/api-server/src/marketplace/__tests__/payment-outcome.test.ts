@@ -4,10 +4,11 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { approvalPlaysHere } from "./support/plays";
 import { pullApproval } from "../../governance/service";
-import { runAdEndSweep, settleReviewerPull } from "../ad-ends";
-import { adminOverview, decidePayout, listInvoices, markInvoicePaid, ownerEarnings, payInvoice, requestPayout, type Payout } from "../commerce";
+import { EARLIER_BILLS, runAdEndSweep, settleReviewerPull } from "../ad-ends";
+import { adminOverview, decidePayout, listInvoices, markInvoicePaid, ownerEarnings, payInvoice, requestPayout, type Invoice, type Payout } from "../commerce";
 import { settleInvoicePayment, settlePayout } from "../payment-outcome";
 import { recordStore } from "../records";
+import { openLatePaymentRefund, type RefundRequest } from "../refunds";
 import { cancelSubmission } from "../submissions";
 import { ad, approvedAd, bill, brand, code, DAY, finance, freshStores, inDays, listed, owner, regulator, team } from "./support/people";
 
@@ -103,6 +104,23 @@ test("the finance team settles it with a reason: paid, or back to pay", async ()
   assert.equal(paid.data.paymentTry!.outcome!.by, finance.name);
   assert.equal(await approvalPlaysHere(screen), true, "the ad plays once the money is found");
   await assert.rejects(settleInvoicePayment(finance, made.invoiceId, { moved: false, reason: "Changed my mind" }), code("NOT_PENDING"));
+});
+
+test("money found only after the ad should have started asks the lost days back for the brand, once", async () => {
+  const made = await approvedAd([await listed()], inDays(0), inDays(6));
+  answer = () => "hang up";
+  await assert.rejects(payInvoice(brand, made.invoiceId), code("PAYMENT_PENDING"));
+  const found = (await recordStore().get<Invoice>("invoice", made.invoiceId))!;
+  await recordStore().put({ ...found, data: { ...found.data, from: inDays(-2.5), to: inDays(3.5) } });
+  await settleInvoicePayment(finance, made.invoiceId, { moved: true, reason: "Seen in their list", reference: "pay-91" });
+  const requests = await recordStore().list<RefundRequest>("refund_request");
+  assert.equal(requests.length, 1);
+  assert.deepEqual([requests[0]!.status, requests[0]!.data.reason], ["open", "not_shown"]);
+  const line = found.data.lines[0]!;
+  assert.ok(Math.abs(requests[0]!.data.suggestedAed! - (found.data.totalAed * 2) / line.days) < 0.02);
+  assert.equal(await openLatePaymentRefund(made.invoiceId), null);
+  const [seen] = await listInvoices(brand);
+  assert.equal(seen!.data.paymentTry!.outcome, undefined, "how finance checked stays with finance");
 });
 
 for (const moved of [true, false])

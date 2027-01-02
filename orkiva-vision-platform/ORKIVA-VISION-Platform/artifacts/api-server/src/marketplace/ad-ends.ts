@@ -7,7 +7,7 @@ import { logger } from "../lib/logger";
 import { isRegulatorSession, reviewerRoleName } from "./approval-authority";
 import { afterSave } from "./after-save";
 import { dayStart } from "./availability";
-import { cancelBooking, endBookingEarly, type Invoice } from "./commerce";
+import { cancelBooking, endBookingEarly, paymentReady, type Booking, type Invoice } from "./commerce";
 import { countryOr } from "./countries";
 import { cancelInstalls } from "./installs";
 import { notifyNotPaidInTime, notifyPulled, notifyScreensStopped } from "./notify";
@@ -96,17 +96,20 @@ const SWEEP: SessionClaims = {
 
 /** Days after the due date that an unpaid ad keeps its screens. */
 export const UNPAID_GRACE_DAYS = 3;
-/** However late it was approved, the brand gets this long to pay. */
-const TIME_TO_PAY_MS = DAY;
+/** However late it was approved, the brand gets this long to pay: a day by card, three where only a bank transfer can pay it. */
+const timeToPay = () => (paymentReady() ? DAY : 3 * DAY);
+/** Bills from before this rule was written keep their screens until then, so no one loses an ad to a rule they weren't told of. */
+export const EARLIER_BILLS = { issuedBefore: Date.parse("2027-01-04T00:00:00Z"), keptUntil: Date.parse("2027-01-14T00:00:00Z") };
 
 /**
  * Until when an unpaid bill keeps its screens: three days after the day it was due, or the ad's start if that comes
  * first, since an unpaid ad can't play and others could book the slots. A bill issued just before the start, or after
- * it, still gets a full day, but never past the ad's own end.
+ * it, still gets its full time to pay, but never past the ad's own end.
  */
 export function unpaidUntil(bill: Pick<Invoice, "dueOn" | "from" | "to" | "issuedAt" | "country">): number {
   const afterDue = dayStart(bill.dueOn, countryOr(bill.country)) + (1 + UNPAID_GRACE_DAYS) * DAY;
-  return Math.min(Date.parse(bill.to), Math.max(Date.parse(bill.issuedAt) + TIME_TO_PAY_MS, Math.min(afterDue, Date.parse(bill.from))));
+  const issued = Date.parse(bill.issuedAt);
+  return Math.min(Date.parse(bill.to), Math.max(issued + timeToPay(), issued < EARLIER_BILLS.issuedBefore ? EARLIER_BILLS.keptUntil : 0, Math.min(afterDue, Date.parse(bill.from))));
 }
 
 /** Runs every hour: bills not paid in time are cancelled and their slots released, and a pull that was cut short is finished. */
@@ -143,6 +146,9 @@ async function endUnpaid(invoiceId: string, submissionId: string | null, at: Dat
       return next;
     });
     if (!voided) return false;
+    // Another bill took its place: the ad and its screens now wait for that one.
+    const booking = await records.get<Booking>("booking", voided.data.bookingId);
+    if (booking?.data.invoiceId && booking.data.invoiceId !== voided.id) return true;
     const lines = await cancelBooking(voided.data.bookingId);
     const ad = submissionId ? await records.get<Submission>("submission", submissionId) : null;
     if (ad?.status === "approved") {
@@ -163,6 +169,8 @@ async function endUnpaid(invoiceId: string, submissionId: string | null, at: Dat
 type StopCause = "ended" | "taken_back" | "owner";
 /** A permit taken back, or an owner suspended, by mistake and put right within the hour changes nothing for the ads on the screen. */
 const TAKEN_BACK_WAIT_MS = 3_600_000;
+/** A new permit sent in and still being checked gives the screen this long after the old one ended, before its days are given back. */
+const RENEWAL_WAIT_MS = 3 * DAY;
 
 /**
  * Runs every hour: for each paid ad still booked on a screen whose permit has ended or was taken back, or whose owner
@@ -188,7 +196,7 @@ export async function runPermitEndSweep(at = new Date()): Promise<{ stopped: num
         ...(owner ? [{ until: Date.parse(owner.at), cause: "owner" as const }] : []),
       ];
       // The first thing that stopped the screen, once it is sure.
-      const stop = causes.filter((c) => c.until < Date.parse(bill.data.to) && c.until <= at.getTime() - (c.cause === "ended" ? 0 : TAKEN_BACK_WAIT_MS)).sort((a, b) => a.until - b.until)[0];
+      const stop = causes.filter((c) => c.until < Date.parse(bill.data.to) && c.until <= at.getTime() - (c.cause !== "ended" ? TAKEN_BACK_WAIT_MS : screen.permitReview === "pending" ? RENEWAL_WAIT_MS : 0)).sort((a, b) => a.until - b.until)[0];
       if (!stop) continue;
       const key = `${stop.until}:${stop.cause}`;
       const group = ends.get(key) ?? { ...stop, lines: [] };
@@ -203,7 +211,7 @@ export async function runPermitEndSweep(at = new Date()): Promise<{ stopped: num
         if (!request) continue;
         stopped += lines.length;
         notifyScreens(lines.map((line) => line.screenId), { type: "manifest", at: at.toISOString() });
-        await afterSave("screen stopped email", () => notifyScreensStopped(bill, lines));
+        await afterSave("screen stopped email", () => notifyScreensStopped(bill, lines, bill.data.lines.some((line) => !bill.data.paused?.[line.screenId] && !lines.includes(line))));
       } catch (error) { logger.warn({ event: "ads.permit_end_failed", err: error }, "An ad on a screen whose permit ended could not be settled"); }
     }
   }

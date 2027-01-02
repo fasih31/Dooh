@@ -3,7 +3,7 @@ import { clean, GovernanceError, logAction } from "../governance/service";
 import { afterSave } from "./after-save";
 import { afterPayment, withState, type Invoice, type PaymentTry, type Payout } from "./commerce";
 import { notifyPayout } from "./notify";
-import { openPulledRefund } from "./refunds";
+import { openLatePaymentRefund, openPulledRefund } from "./refunds";
 import { recordStore, type StoredRecord, withLock } from "./records";
 import { canConfirmFinancial } from "./spaces";
 import type { Submission } from "./submissions";
@@ -55,7 +55,10 @@ export async function settleInvoicePayment(session: SessionClaims, id: string, i
     return { bill, ended };
   };
   const { bill, ended } = first.data.submissionId ? await withLock(`submission:${first.data.submissionId}`, settle) : await settle();
-  if (bill.status === "paid" && !ended) await afterPayment(bill);
+  if (bill.status === "paid" && !ended) {
+    await afterPayment(bill);
+    await afterSave("refund for the days a payment was unclear", () => openLatePaymentRefund(bill.id));
+  }
   return withState((await records.get<Invoice>("invoice", bill.id)) ?? bill);
 }
 
