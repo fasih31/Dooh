@@ -1,11 +1,12 @@
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
-import { ChevronRight } from 'lucide-react';
 import {
   adminOverview, aed, cancelAd, currentBookings, moneyTotal, countryName, COUNTRIES, listRegulators, saveRegulatorCountries, type Country, commissionSettings, decidePayout, percentText, removeCommissionDeal, saveCommission, saveCommissionDeal, type AdminOverview, listBookings, listCompanyChecks, listInvoices, markInvoicePaid, settlePayment, ownerEarnings, payInvoice,
   myCompanyCheck, requestPayout, when, listPartners, createPartner, revokePartner, type InvoiceRow, invoiceNumber, getTaxDetails, saveTaxDetails, listCreditNotes, issueCreditNote, type TaxAddress, type TaxDetailsView,
 } from '@/lib/market-client';
 import { button, card, danger, field, label, Loading, Page, primary, Problem, quiet, Section, Segmented, Stat, useLoad } from '@/components/app-ui';
+import { Empty, mainButton, Row, Rows, SearchBox, Sheet, Tile } from '@/components/rows';
+import { THINGS, type Kind } from '@/lib/kinds';
 import { counted } from '@/lib/counted';
 import { authOptions, invitePerson, listTeam, removeTeamMember, type TeamMember } from '@/lib/account-client';
 import { useWorkspace } from '@/lib/workspace-context';
@@ -23,16 +24,24 @@ import { placeList, placeName } from '@/lib/place-names';
 import { EmailSettings } from '@/components/email-admin';
 import { AccountsPanel, DeletionRequestsPanel } from '@/components/account-access';
 import { PageHelp } from '@/components/page-help';
-import { SidePanel } from '@/components/side-panel';
+import { SidePanel, usePanelClose } from '@/components/side-panel';
 import { billDay as day, billName, BillPanel, InvoiceReference, InvoiceState, PayAnswer, type PayResult } from '@/components/bills/bill';
 import { DemoNextStep } from '@/components/demo-role-bar';
 import { DealRequestsPanel, PricingPageEditor, dealPrefillFor, type DealPrefill } from '@/pages/pricing-admin';
 
 export { ListingsPage } from '@/components/listings/listings-page';
 
-/** A list: one card, a line between its rows. */
-const rowsCard = 'divide-y divide-border rounded-xl border border-card-border bg-card';
-const quietLine = 'text-[14px] text-muted-foreground';
+const quietLine = 'text-[15px] text-muted-foreground';
+/** A small action in words, in the colour of what can be changed. */
+const textAction = 'inline-flex min-h-[44px] items-center justify-center rounded-md px-1 text-[15px] font-semibold text-accent underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60';
+/** The figure at the end of a row. */
+const amountClass = 'text-[16px] font-semibold tabular-nums max-[359px]:text-[14px]';
+/** The one figure a page is about. A long amount is a size smaller on phones, so it stays on one line. */
+function BigAmount({ value, testId }: { value: string; testId?: string }) {
+  return <p className={`min-w-0 font-semibold leading-tight tracking-[-.03em] tabular-nums [overflow-wrap:anywhere] sm:text-[40px] ${value.length > 13 ? 'text-[26px]' : 'text-[34px]'}`} data-testid={testId}>{value}</p>;
+}
+/** A long list gets a search field. */
+const SEARCH_FROM = 20;
 /** A booking's state in words. A confirmed booking whose last day has passed reads as finished, not booked. */
 const bookingState = (b: { status: string; unpaid?: boolean; data: { to: string; pulled?: { reason: string } } }) => (b.data.pulled ? tf('Taken off by the reviewer: {reason}', { reason: b.data.pulled.reason }) : b.status === 'held' ? t('Waiting for approval') : b.status === 'confirmed' && b.unpaid ? t('Approved, waiting for payment') : b.status === 'confirmed' ? (Date.parse(b.data.to) < Date.now() ? t('Finished') : t('Booked')) : t('Released, not running'));
 /**
@@ -88,12 +97,12 @@ function TaxDetailsForm() {
   };
   return <details className={card} data-testid="tax-details">
     <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2">
-      <span className="text-[14px] font-semibold">{t("Your company's tax details")}</span>
+      <span className="text-[16px] font-semibold">{t("Your company's tax details")}</span>
       <span className="text-[14px] text-muted-foreground">{registered.length ? tf('VAT number for {countries}', { countries: registered.map((c) => t(countryName(c))).join(t(' and ')) }) : t('None yet')}</span>
     </summary>
     <form className="mt-4 space-y-5" onSubmit={(event) => void save(event)}>
-      {view.countries.some((info) => info.taxInvoices === false) && <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-[14px] text-amber-700 dark:text-amber-400" data-testid="tax-not-ready">{tf("ORKIVA's own tax details aren't set up yet for {countries}, so bills there aren't tax invoices and can't be used to claim VAT back.", { countries: view.countries.filter((info) => info.taxInvoices === false).map((info) => t(info.name)).join(t(' and ')) })}</p>}
-      <p className="text-[14px] text-muted-foreground">{t("Add your VAT number so you can claim the VAT back. It goes on invoices issued after you save. Leave a country empty if you aren't registered there.")}</p>
+      {view.countries.some((info) => info.taxInvoices === false) && <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-[15px] text-amber-700 dark:text-amber-400" data-testid="tax-not-ready">{tf("ORKIVA's own tax details aren't set up yet for {countries}, so bills there aren't tax invoices and can't be used to claim VAT back.", { countries: view.countries.filter((info) => info.taxInvoices === false).map((info) => t(info.name)).join(t(' and ')) })}</p>}
+      <p className="text-[15px] text-muted-foreground">{t("Add your VAT number so you can claim the VAT back. It goes on invoices issued after you save. Leave a country empty if you aren't registered there.")}</p>
       <label className="block"><span className={label}>{t('Registered company name')}</span>
         <input className={field} value={legalName} onChange={(e) => setLegalName(e.target.value)} maxLength={120} placeholder={t('As it is on your VAT certificate')} autoComplete="organization" data-testid="input-legal-name" />
       </label>
@@ -115,7 +124,7 @@ function TaxDetailsForm() {
         </fieldset>;
       })}
       <Problem text={problem} />
-      {saved && <p className="text-[14px] text-emerald-700 dark:text-emerald-400" role="status">{saved}</p>}
+      {saved && <p className="text-[15px] text-emerald-700 dark:text-emerald-400" role="status">{saved}</p>}
       <button className={primary} disabled={saving} data-testid="button-save-tax-details">{saving ? t('Saving…') : t('Save tax details')}</button>
     </form>
   </details>;
@@ -141,6 +150,7 @@ export function BillingPage() {
   const [result, setResult] = useState<PayResult | null>(null);
   const [openId, setOpenId] = useState('');
   const [all, setAll] = useState(false);
+  const [search, setSearch] = useState('');
 
   const pay = async (id: string) => {
     setPaying(id); setResult(null);
@@ -171,45 +181,48 @@ export function BillingPage() {
   const due = ordered.filter((row) => row.status === 'due');
   const checking = ordered.filter((row) => row.status === 'pending');
   const past = ordered.filter((row) => row.status !== 'due' && row.status !== 'pending');
-  const shownPast = all ? past : past.slice(0, FIRST_PAID);
+  const [first, ...later] = due;
+  const wanted = search.trim().toLowerCase();
+  const found = wanted ? past.filter((row) => [row.data.title, billName(row), ...row.data.lines.map((line) => placeName(line.screenName, line.screenNameAr))].some((text) => text.toLowerCase().includes(wanted))) : past;
+  const shownPast = all || wanted ? found : past.slice(0, FIRST_PAID);
   const open = ordered.find((row) => row.id === openId);
   const answered = result && !open ? ordered.find((row) => row.id === result.id) : undefined;
   const total = (rows: InvoiceRow[]) => moneyTotal(rows.map((row) => ({ amount: row.data.totalAed, currency: row.data.currency })), rows[0]?.data.currency);
+  const line = (row: InvoiceRow) => tf('{number} · {from} to {to}', { number: billName(row), from: day(row.data.from), to: day(row.data.to) });
 
-  return <Page testId="billing" title={t('Bills')} actions={<><Link href="/campaigns" className="inline-flex min-h-[44px] items-center px-1 text-[14px] font-medium text-primary hover:underline sm:min-h-[38px]" data-testid="link-your-ads">{t('Your ads')}</Link><PageHelp topic="payment" /></>}>
+  return <Page testId="billing" title={t('Bills')} actions={<><Link href="/campaigns" className="inline-flex min-h-[44px] items-center px-1 text-[15px] font-medium text-accent hover:underline sm:min-h-[38px]" data-testid="link-your-ads">{t('Your ads')}</Link><PageHelp topic="payment" /></>}>
     <Problem text={invoices.error} onRetry={invoices.refresh} />
     {justPaid && <DemoNextStep role="publisher" text={t('Paid. Next in this demo: open the screen owner, go to Screen health and get a player key to see the ad play.')} action={t('Open the screen owner')} />}
     {answered && answered.status !== 'due' && <div id="pay-answer"><PayAnswer row={answered} result={result} /></div>}
     {!invoices.data ? (invoices.error ? null : <Loading />) : <>
-      <Section title={t('To pay')} action={due.length > 1 ? <b className="text-[17px] tabular-nums">{total(due)}</b> : undefined}>
-        {due.length === 0 ? <p className={quietLine}>{ordered.length ? t('Nothing to pay.') : t('No bills yet. One is made when an ad is approved.')}</p> : <ul className={rowsCard}>{due.map((row, index) => <li key={row.id} id={`invoice-${row.id}`} className="scroll-mt-24 space-y-3 p-4 sm:px-5" data-testid={`invoice-${row.id}`}>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-            <div className="min-w-0 flex-1 basis-[180px]"><h3 className="break-words text-[14px] font-semibold">{row.data.title}</h3><div className="mt-1"><InvoiceState row={row} /></div></div>
-            <b className="text-[17px] font-semibold tabular-nums">{aed(row.data.totalAed, row.data.currency)}</b>
-            <div className="flex gap-2">
-              {payOnline && <button type="button" className={index === 0 ? primary : quiet} disabled={paying === row.id} onClick={() => void pay(row.id)} aria-label={tf('Pay {amount} for {title}', { amount: aed(row.data.totalAed, row.data.currency), title: row.data.title })} data-testid={`pay-${row.id}`}>{paying === row.id ? t('Paying…') : t('Pay')}</button>}
-              <button type="button" className={!payOnline && index === 0 ? primary : quiet} onClick={() => setOpenId(row.id)} aria-label={tf('Open the bill for {title}', { title: row.data.title })} data-testid={`bill-open-${row.id}`}>{payOnline ? t('See the bill') : t('How to pay')}</button>
+      {ordered.length === 0 ? <Empty kind={THINGS.bill} title={t('No bills yet')} line={t('One is made when an ad is approved.')}><Link href="/send-ad" className={quiet}>{t('Book screens')}</Link></Empty>
+        : !first ? <Rows><Row lead={<Tile kind={THINGS.bill} />} title={t('Nothing to pay.')} /></Rows>
+        : <Section title={t('To pay')} action={later.length > 0 ? <span className="text-[15px] text-muted-foreground">{t('In all')} <b className="text-[17px] font-semibold tabular-nums text-foreground">{total(due)}</b></span> : undefined}>
+          {/* The bill to pay first stands alone, with the page's one button. The others open from their row. */}
+          <div id={`invoice-${first.id}`} className={`${card} scroll-mt-24 space-y-4`} data-testid={`invoice-${first.id}`}>
+            <div className="flex items-start gap-3">
+              <Tile kind={THINGS.bill} />
+              <div className="min-w-0 flex-1"><h3 className="text-[16px] font-semibold leading-[1.35] [overflow-wrap:anywhere]">{first.data.title}</h3><p className="mt-0.5 text-[14px] leading-5 text-muted-foreground">{line(first)}</p></div>
             </div>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2"><BigAmount value={aed(first.data.totalAed, first.data.currency)} /><InvoiceState row={first} /></div>
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-4">
+              {payOnline && <button type="button" className={mainButton} disabled={paying === first.id} onClick={() => void pay(first.id)} aria-label={tf('Pay {amount} for {title}', { amount: aed(first.data.totalAed, first.data.currency), title: first.data.title })} data-testid={`pay-${first.id}`}>{paying === first.id ? t('Paying…') : t('Pay')}</button>}
+              <button type="button" className={payOnline ? textAction : mainButton} onClick={() => setOpenId(first.id)} aria-label={tf('Open the bill for {title}', { title: first.data.title })} data-testid={`bill-open-${first.id}`}>{payOnline ? t('See the bill') : t('How to pay')}</button>
+            </div>
+            <PayAnswer row={first} result={open ? null : result} />
           </div>
-          <PayAnswer row={row} result={open ? null : result} />
-        </li>)}</ul>}
-      </Section>
-      {checking.length > 0 && <Section title={t('Payments being checked')}>
-        <ul className={rowsCard}>{checking.map((row) => <li key={row.id} id={`invoice-${row.id}`} className="flex scroll-mt-24 flex-wrap items-center gap-x-4 gap-y-3 p-4 text-[14px] sm:px-5" data-testid={`invoice-${row.id}`}>
-          <div className="min-w-0 flex-1 basis-[180px]"><h3 className="break-words font-semibold">{row.data.title}</h3><p className="text-muted-foreground">{t("Please don't pay again. We'll show the answer here.")}</p></div>
-          <b className="text-[17px] font-semibold tabular-nums">{aed(row.data.totalAed, row.data.currency)}</b>
-          <button type="button" className={quiet} onClick={() => setOpenId(row.id)} data-testid={`bill-open-${row.id}`}>{t('See the bill')}</button>
-        </li>)}</ul>
+          {later.length > 0 && <Rows label={t('Other bills to pay')}>{later.map((row) => <Row key={row.id} id={`invoice-${row.id}`} lead={<Tile kind={THINGS.bill} />} title={row.data.title} line={<InvoiceState row={row} />} end={<b className={amountClass}>{aed(row.data.totalAed, row.data.currency)}</b>}
+            onClick={() => setOpenId(row.id)} opens="dialog" testId={`bill-open-${row.id}`} below={!open && result?.id === row.id ? <PayAnswer row={row} result={result} /> : undefined} />)}</Rows>}
+        </Section>}
+      {checking.length > 0 && <Section title={t('Payments being checked')} hint={t("Please don't pay again. We'll show the answer here.")}>
+        <Rows>{checking.map((row) => <Row key={row.id} id={`invoice-${row.id}`} lead={<Tile kind={THINGS.bill} />} title={row.data.title} line={line(row)} end={<b className={amountClass}>{aed(row.data.totalAed, row.data.currency)}</b>} onClick={() => setOpenId(row.id)} opens="dialog" testId={`bill-open-${row.id}`} />)}</Rows>
       </Section>}
       {past.length > 0 && <Section title={t('Paid')}>
-        <ul className={rowsCard}>{shownPast.map((row) => <li key={row.id} id={`invoice-${row.id}`} className="scroll-mt-24" data-testid={`invoice-${row.id}`}>
-          <button type="button" className="flex min-h-[60px] w-full items-center gap-3 px-4 py-3 text-start transition-colors first:rounded-t-xl hover:bg-muted/50 sm:px-5" onClick={() => setOpenId(row.id)} data-testid={`bill-open-${row.id}`}>
-            <span className="min-w-0 flex-1"><span className="block break-words text-[14px] font-medium">{row.data.title}</span><span className="block text-[13px] text-muted-foreground">{day(row.data.payment?.at ?? row.data.issuedAt)}</span></span>
-            <span className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-4"><span className="text-[14px] tabular-nums">{aed(row.data.totalAed, row.data.currency)}</span><InvoiceState row={row} /></span>
-            <ChevronRight size={16} className="shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden />
-          </button>
-        </li>)}</ul>
-        {past.length > FIRST_PAID && <button type="button" className={quiet} aria-expanded={all} onClick={() => setAll(!all)} data-testid="button-more-bills">{all ? t('Show fewer') : tf('Show all {n}', { n: past.length })}</button>}
+        {past.length > SEARCH_FROM && <SearchBox label={t('Find a bill')} value={search} onChange={setSearch} found={tf('Bills found: {n}', { n: found.length })} testId="bills-search" />}
+        {found.length === 0 ? <p className={quietLine}>{t("No bill matches. Try the ad's name, a screen or the bill's number.")}</p>
+          : <Rows>{shownPast.map((row) => <Row key={row.id} id={`invoice-${row.id}`} lead={<Tile kind={THINGS.bill} />} title={row.data.title} line={day(row.data.payment?.at ?? row.data.issuedAt)}
+            end={<><span className={amountClass}>{aed(row.data.totalAed, row.data.currency)}</span>{row.status !== 'paid' && <InvoiceState row={row} />}</>} onClick={() => setOpenId(row.id)} opens="dialog" testId={`bill-open-${row.id}`} />)}</Rows>}
+        {!wanted && past.length > FIRST_PAID && <button type="button" className={quiet} aria-expanded={all} onClick={() => setAll(!all)} data-testid="button-more-bills">{all ? t('Show fewer') : tf('Show all {n}', { n: past.length })}</button>}
       </Section>}
       <Section title={t('Your company')}><CompanyCheckCard /><TaxDetailsForm /></Section>
     </>}
@@ -240,6 +253,8 @@ function BookingGroups<B extends { id: string; status: string; data: { from: str
 // ------------------------------------------------------------------ owners: earnings and payouts
 
 const FIRST_EARNED = 8;
+const FIRST_PAYOUTS = 4;
+const payoutState = (status: string) => (status === 'paid' ? t('Sent') : status === 'rejected' ? t('Not sent') : status === 'pending' ? t('Being checked with the bank') : t('Waiting for ORKIVA'));
 export function EarningsPage() {
   const uid = useId();
   const data = useLoad(() => ownerEarnings());
@@ -255,6 +270,11 @@ export function EarningsPage() {
   const [problem, setProblem] = useState('');
   const [message, setMessage] = useState('');
   const [all, setAll] = useState(false);
+  const [allPayouts, setAllPayouts] = useState(false);
+  const [search, setSearch] = useState('');
+  // Asking for everything is one press; an amount is typed only when someone wants a part of it.
+  const [part, setPart] = useState(false);
+  const setupFirst = useRef(false);
   // Screens in more than one country earn in more than one currency; each is paid out on its own.
   const currencies = data.data ? Object.entries(data.data.byCurrency ?? {}).filter(([c, sum]) => c === (data.data!.currency ?? 'AED') || sum.earnedAed > 0 || sum.paidOutAed > 0 || sum.paidAheadAed > 0).map(([c]) => c) : [];
   const currency = picked && currencies.includes(picked) ? picked : data.data?.currency ?? 'AED';
@@ -267,23 +287,60 @@ export function EarningsPage() {
     try {
       const payout = await requestPayout(amount.trim() ? Number(amount.replace(/,/g, '')) : undefined, currency);
       setMessage(tf('Asked for {amount}. The ORKIVA team sends it to your bank.', { amount: aed(payout.data.amountAed, payout.data.currency) }));
-      setAmount(''); await data.refresh();
+      setAmount(''); setPart(false); await data.refresh();
     } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
   };
   const fold = (name: string, value: string, strong?: boolean) => <div className={`flex items-baseline justify-between gap-4 py-2 ${strong ? 'border-t border-border font-semibold' : ''}`}><dt className={strong ? '' : 'text-muted-foreground'}>{name}</dt><dd className="whitespace-nowrap tabular-nums">{value}</dd></div>;
   const earned = data.data?.earnings ?? [];
+  const wanted = search.trim().toLowerCase();
+  const foundEarned = wanted ? earned.filter((e) => [e.title, e.brandName, placeName(e.screenName, e.screenNameAr)].some((text) => text.toLowerCase().includes(wanted))) : earned;
+  const shownEarned = all || wanted ? foundEarned : earned.slice(0, FIRST_EARNED);
+  const payouts = data.data?.payouts ?? [];
+  const asked = payouts.filter((p) => p.status !== 'paid' && p.status !== 'rejected' && (p.data.currency ?? 'AED') === currency);
+  // While money waits for a bank account or the company check, those come right after the figure, and stay there for this visit.
+  if (ready && (payoutBlocked || noAccount)) setupFirst.current = true;
+  const payoutPart = <Section key="payouts" title={t('Payouts')}>
+    {!payoutBlocked && <PayoutAccountCard account={account} urgent={ready && noAccount} />}
+    <CompanyCheckCard onChanged={companyCheck.refresh} />
+    {payoutBlocked && <PayoutAccountCard account={account} />}
+    {payouts.length > 0 && <Rows testId="payout-list" label={t('Payouts')}>{(allPayouts ? payouts : payouts.slice(0, FIRST_PAYOUTS)).map((p) => <Row key={p.id} lead={<Tile kind={THINGS.payout} />} title={<span className="tabular-nums">{aed(p.data.amountAed, p.data.currency)}</span>}
+      line={<>{tf('Asked {when}', { when: when(p.data.requestedAt) })}{p.data.decision?.note || p.data.decision?.reference ? <span className="block">{p.data.decision.note || tf('Payment reference {ref}', { ref: p.data.decision.reference ?? '' })}</span> : null}</>}
+      end={<span className={`rounded-full px-2 py-0.5 text-[13px] font-medium ${p.status === 'paid' ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : p.status === 'rejected' ? 'bg-destructive/10 text-destructive' : 'bg-amber-500/10 text-amber-700 dark:text-amber-400'}`}>{payoutState(p.status)}</span>} />)}</Rows>}
+    {payouts.length > FIRST_PAYOUTS && <button type="button" className={quiet} aria-expanded={allPayouts} onClick={() => setAllPayouts(!allPayouts)} data-testid="button-more-payouts">{allPayouts ? t('Show fewer') : tf('Show all {n}', { n: payouts.length })}</button>}
+  </Section>;
+  const bookingPart = <Section key="bookings" title={t('Bookings on your screens')}>
+    {!bookings.data ? (bookings.error ? null : <Loading />) : bookings.data.length === 0 ? <Empty kind={THINGS.ad} title={t('No bookings yet')} line={t('They show here as soon as a brand books one of your screens.')}><Link href="/listings" className={quiet}>{t('Check your prices and slots')}</Link></Empty>
+      : <BookingGroups list={bookings.data} render={(rows) => <Rows>{rows.map((b) => <Row key={b.id} lead={<Tile kind={THINGS.ad} />} title={b.data.title}
+        line={<>{b.data.brandName} · {placeList(b.data.lines.map((l) => placeName(l.screenName, l.screenNameAr)))}<span className="mt-0.5 block"><span className="font-medium text-foreground">{bookingState(b)}</span> · {tf('{from} to {to}', { from: day(b.data.from), to: day(b.data.to) })}</span></>} />)}</Rows>} />}
+  </Section>;
 
   return <Page testId="earnings" title={t('Bookings and earnings')} actions={<PageHelp topic="payout" />}>
     <Problem text={data.error || bookings.error} onRetry={() => Promise.all([data.refresh(), bookings.refresh()])} />
     {!data.data || !totals ? (data.error ? null : <Loading />) : <>
       {currencies.length > 1 && <Segmented name={t('Currency')} value={currency} options={currencies.map((c): [string, string] => [c, c])} onChange={(next: string) => setPicked(next)} testId="earnings-currency" />}
-      <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-4 sm:gap-8">
-          <Stat name={t('Ready to pay out')} value={aed(totals.availableAed, currency)} tone={ready ? 'good' : undefined} />
-          <Stat name={t('On the way')} value={aed(totals.onTheWayAed, currency)} hint={totals.onTheWayAed > 0 ? t('Gets ready as each booked day runs') : undefined} />
-        </div>
-        {totals.paidAheadAed > 0 && <p className="rounded-lg bg-amber-500/10 px-4 py-3 text-[14px] text-amber-700 dark:text-amber-400" data-testid="earnings-paid-ahead">{tf('You were paid {amount} ahead for days that were later refunded. It comes off your next bookings.', { amount: aed(totals.paidAheadAed, currency) })}</p>}
-        <details className="text-[14px]" data-testid="earnings-how">
+      <section className={`${card} space-y-4`} aria-labelledby={`${uid}-ready`} data-testid="earnings-ready">
+        <div><h2 id={`${uid}-ready`} className="text-[15px] font-medium text-muted-foreground">{t('Ready to pay out')}</h2><div className="mt-1"><BigAmount value={aed(totals.availableAed, currency)} /></div></div>
+        {/* The button is here only while there is money to send. What a payout still needs is said in its place. */}
+        {ready && (payoutBlocked ? <p className="text-[15px] leading-6" data-testid="payout-needs-check">{companyCheck.data?.status === 'waiting' ? t('Payouts open once the ORKIVA team has checked your company.') : t('Verify your company first. Payouts open once the ORKIVA team has checked it.')}</p>
+          : account.data?.account ? <form className="space-y-3" onSubmit={(event) => void ask(event)}>
+            {part && <div>
+              <label className={label} htmlFor={`${uid}-payout`}>{tf('Amount ({currency})', { currency })}</label>
+              <input id={`${uid}-payout`} autoFocus aria-describedby={`${uid}-all`} className={`${field} sm:!w-[260px]`} inputMode="decimal" placeholder={String(totals.availableAed)} value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="input-payout-amount" />
+              <p id={`${uid}-all`} className="mt-1.5 text-[14px] text-muted-foreground">{t('Leave it empty to ask for everything that is ready.')}</p>
+            </div>}
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-4">
+              <button className={mainButton} disabled={busy} data-testid="button-ask-payout">{busy ? t('Sending…') : t('Ask for payout')}</button>
+              <button type="button" className={textAction} disabled={busy} aria-expanded={part} onClick={() => { setPart(!part); setAmount(''); }} data-testid="button-payout-part">{part ? t('Ask for all of it') : t('Ask for a part of it')}</button>
+            </div>
+            <Problem text={problem} />
+          </form> : noAccount ? <p className="text-[15px] leading-6" data-testid="payout-needs-account">{t('Add your bank account below, then you can ask for it.')}</p> : null)}
+        {message && <p role="status" className="text-[15px] font-medium text-emerald-700 dark:text-emerald-400">{message}</p>}
+        <dl className="divide-y divide-border border-t border-border text-[15px]">
+          {asked.map((p) => <div key={p.id} className="flex items-baseline justify-between gap-4 py-3"><dt className="min-w-0">{t('Asked for')}<span className="block text-[14px] text-muted-foreground">{payoutState(p.status)}</span></dt><dd className={`shrink-0 ${amountClass}`}>{aed(p.data.amountAed, p.data.currency)}</dd></div>)}
+          <div className="flex items-baseline justify-between gap-4 pt-3"><dt className="min-w-0">{t('On the way')}{totals.onTheWayAed > 0 && <span className="block text-[14px] text-muted-foreground">{t('Gets ready as each booked day runs')}</span>}</dt><dd className={`shrink-0 ${amountClass}`}>{aed(totals.onTheWayAed, currency)}</dd></div>
+        </dl>
+        {totals.paidAheadAed > 0 && <p className="rounded-lg bg-amber-500/10 px-4 py-3 text-[15px] text-amber-700 dark:text-amber-400" data-testid="earnings-paid-ahead">{tf('You were paid {amount} ahead for days that were later refunded. It comes off your next bookings.', { amount: aed(totals.paidAheadAed, currency) })}</p>}
+        <details className="border-t border-border pt-3 text-[15px]" data-testid="earnings-how">
           <summary className="cursor-pointer font-medium text-muted-foreground">{t('How this adds up')}</summary>
           <dl className="mt-1 max-w-md">
             {fold(t('Paid by brands'), aed(totals.grossAed, currency))}
@@ -292,43 +349,15 @@ export function EarningsPage() {
             {fold(t('Paid out to you'), aed(totals.paidOutAed, currency))}
           </dl>
         </details>
-      </div>
-      <Section title={t('Payouts')}>
-        {/* The form is here only while there is money to send. What a payout still needs is said in its place. */}
-        {ready && (payoutBlocked ? <p className={quietLine} data-testid="payout-needs-check">{companyCheck.data?.status === 'waiting' ? t('Payouts open once the ORKIVA team has checked your company.') : t('Verify your company first. Payouts open once the ORKIVA team has checked it.')}</p>
-          : account.data?.account ? <form className={card} onSubmit={(event) => void ask(event)}>
-            <label className={label} htmlFor={`${uid}-payout`}>{tf('Amount ({currency})', { currency })}</label>
-            <div className="flex flex-wrap gap-2">
-              <input id={`${uid}-payout`} aria-describedby={`${uid}-all`} className={`${field} sm:!w-[220px]`} inputMode="decimal" placeholder={String(totals.availableAed)} value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="input-payout-amount" />
-              <button className={primary} disabled={busy} data-testid="button-ask-payout">{busy ? t('Sending…') : t('Ask for payout')}</button>
-            </div>
-            <p id={`${uid}-all`} className="mt-1.5 text-[13px] text-muted-foreground">{t('Leave it empty to ask for everything that is ready.')}</p>
-            {problem && <div className="mt-3"><Problem text={problem} /></div>}
-          </form> : null)}
-        {message && <p role="status" className="text-[14px] text-emerald-600 dark:text-emerald-400">{message}</p>}
-        <PayoutAccountCard account={account} urgent={ready && noAccount && !payoutBlocked} />
-        <CompanyCheckCard onChanged={companyCheck.refresh} />
-        {data.data.payouts.length > 0 && <ul className={rowsCard} data-testid="payout-list">{data.data.payouts.map((p) => <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 text-[14px] sm:px-5">
-          <div className="min-w-0"><b className="font-semibold tabular-nums">{aed(p.data.amountAed, p.data.currency)}</b><p className="text-[13px] text-muted-foreground">{tf('Asked {when}', { when: when(p.data.requestedAt) })}{p.data.decision?.note || p.data.decision?.reference ? ` · ${p.data.decision.note || tf('Payment reference {ref}', { ref: p.data.decision.reference ?? '' })}` : ''}</p></div>
-          <span className={`rounded-full px-2 py-0.5 text-[13px] font-medium ${p.status === 'paid' ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : p.status === 'rejected' ? 'bg-destructive/10 text-destructive' : 'bg-amber-500/10 text-amber-600 dark:text-amber-400'}`}>{p.status === 'paid' ? t('Sent') : p.status === 'rejected' ? t('Not sent') : p.status === 'pending' ? t('Being checked with the bank') : t('Waiting for ORKIVA')}</span>
-        </li>)}</ul>}
-      </Section>
-      <Section title={t('Earned from paid invoices')}>
-        {earned.length === 0 ? <p className={quietLine}>{t('Nothing yet.')}</p> : <>
-          <ul className={rowsCard}>{(all ? earned : earned.slice(0, FIRST_EARNED)).map((e) => <li key={`${e.invoiceId}-${e.screenName}`} className="flex items-start justify-between gap-4 px-4 py-3 text-[14px] sm:px-5">
-            <div className="min-w-0"><b className="break-words font-medium">{e.title}</b><p className="text-[13px] text-muted-foreground">{e.brandName} · {placeName(e.screenName, e.screenNameAr)} · {day(e.paidAt)}</p></div>
-            <div className="shrink-0 text-end"><b className="font-semibold tabular-nums">{aed(e.netAed, e.currency)}</b><p className="text-[13px] text-muted-foreground">{e.onTheWayAed <= 0 ? tf('of {amount}', { amount: aed(e.grossAed, e.currency) }) : e.onTheWayAed >= e.netAed ? t('On the way') : tf('{amount} on the way', { amount: aed(e.onTheWayAed, e.currency) })}</p></div>
-          </li>)}</ul>
-          {earned.length > FIRST_EARNED && <button type="button" className={quiet} aria-expanded={all} onClick={() => setAll(!all)} data-testid="button-more-earned">{all ? t('Show fewer') : tf('Show all {n}', { n: earned.length })}</button>}
-        </>}
-      </Section>
-      <Section title={t('Bookings on your screens')}>
-        {!bookings.data ? (bookings.error ? null : <Loading />) : bookings.data.length === 0 ? <p className={quietLine}>{t('No bookings yet.')} <Link href="/listings" className="font-medium text-primary hover:underline">{t('Check your prices and slots')}</Link></p> :
-          <BookingGroups list={bookings.data} render={(rows) => <ul className={rowsCard}>{rows.map((b) => <li key={b.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 px-4 py-3 text-[14px] sm:px-5">
-            <div className="min-w-0"><b className="break-words font-medium">{b.data.title}</b><p className="text-[13px] text-muted-foreground">{b.data.brandName} · {placeList(b.data.lines.map((l) => placeName(l.screenName, l.screenNameAr)))}</p></div>
-            <div className="sm:text-end"><p className="whitespace-nowrap">{`${day(b.data.from)} – ${day(b.data.to)}`}</p><p className="text-[13px] text-muted-foreground">{bookingState(b)}</p></div>
-          </li>)}</ul>} />}
-      </Section>
+      </section>
+      {setupFirst.current ? [payoutPart, bookingPart] : [bookingPart, payoutPart]}
+      {earned.length > 0 && <Section title={t('Earned from paid invoices')}>
+        {earned.length > SEARCH_FROM && <SearchBox label={t('Find an ad, a brand or a screen')} value={search} onChange={setSearch} found={tf('Found: {n}', { n: foundEarned.length })} testId="earned-search" />}
+        {foundEarned.length === 0 ? <p className={quietLine}>{t('Nothing matches. Try a shorter word.')}</p>
+          : <Rows>{shownEarned.map((e) => <Row key={`${e.invoiceId}-${e.screenName}`} lead={<Tile kind={THINGS.payout} />} title={e.title} line={`${e.brandName} · ${placeName(e.screenName, e.screenNameAr)} · ${day(e.paidAt)}`}
+            end={<><b className={amountClass}>{aed(e.netAed, e.currency)}</b><span className="text-muted-foreground">{e.onTheWayAed <= 0 ? tf('of {amount}', { amount: aed(e.grossAed, e.currency) }) : e.onTheWayAed >= e.netAed ? t('On the way') : tf('{amount} on the way', { amount: aed(e.onTheWayAed, e.currency) })}</span></>} />)}</Rows>}
+        {!wanted && earned.length > FIRST_EARNED && <button type="button" className={quiet} aria-expanded={all} onClick={() => setAll(!all)} data-testid="button-more-earned">{all ? t('Show fewer') : tf('Show all {n}', { n: earned.length })}</button>}
+      </Section>}
     </>}
   </Page>;
 }
@@ -344,7 +373,7 @@ function useEmailOn(): boolean {
 /** Shown once, when email is off: the one-time link, for the inviter to pass on. */
 function InviteLink({ link, onCopied }: { link: { url: string; name: string }; onCopied?: () => void }) {
   const [copied, setCopied] = useState(false);
-  return <div className="mt-3 rounded-lg bg-amber-500/10 p-4 text-[14px]" data-testid="invite-link">
+  return <div className="mt-3 rounded-lg bg-amber-500/10 p-4 text-[15px]" data-testid="invite-link">
     <b>{tf('Send this link to {name} yourself. Nothing was emailed.', { name: link.name })}</b>
     <code dir="ltr" className="mt-2 block break-all rounded-lg bg-background px-3 py-2 text-[13px]">{link.url}</code>
     <p className="mt-2 text-muted-foreground">{t('It works once, for 7 days, and it is shown only now. Anyone who has it can join in their name, so send it only to them.')}</p>
@@ -365,10 +394,14 @@ export function TeamPage() {
   const [removing, setRemoving] = useState('');
   const [removeProblem, setRemoveProblem] = useState('');
   const [removed, setRemoved] = useState('');
+  const [openId, setOpenId] = useState('');
+  const [inviting, setInviting] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
+  const [search, setSearch] = useState('');
   const owner = (team.data ?? []).some((m: TeamMember) => m.role === 'Owner' && m.email === session?.email);
   const invite = async (event: FormEvent) => {
     event.preventDefault();
-    setBusy(true); setProblem(''); setMessage('');
+    setBusy(true); setProblem(''); setMessage(''); setLinkCopied(false);
     try {
       const invited = await invitePerson({ name: name.trim(), email: email.trim(), kind: 'colleague' });
       setLink(invited.link ? { url: invited.link, name: name.trim() } : null);
@@ -378,28 +411,43 @@ export function TeamPage() {
   };
   const remove = async (member: TeamMember) => {
     setRemoving(member.id); setRemoveProblem(''); setRemoved('');
-    try { await removeTeamMember(member.id); setRemoved(tf('{name} was removed and signed out.', { name: member.name })); await team.refresh(); } catch (error) { setRemoveProblem(errorText(error)); } finally { setRemoving(''); }
+    try { await removeTeamMember(member.id); setOpenId(''); setRemoved(tf('{name} was removed and signed out.', { name: member.name })); await team.refresh(); } catch (error) { setRemoveProblem(errorText(error)); } finally { setRemoving(''); }
   };
-  return <Page testId="team" title={t('Your team')}>
-    <Problem text={team.error || removeProblem} onRetry={team.error ? team.refresh : undefined} />
-    {removed && <p role="status" className="text-[14px] text-emerald-600" data-testid="team-removed">{removed}</p>}
-    {!team.data ? (team.error ? null : <Loading />) : <div className={`${card} overflow-x-auto p-0 max-md:px-4`}><table className="stack-table stack-until-lg w-full min-w-[480px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="p-3">{t('Name')}</th><th className="p-3">{t('Email')}</th><th className="p-3">{t('Role')}</th><th className="p-3">{t('State')}</th>{owner && <th className="p-3"><span className="sr-only">{t('Remove')}</span></th>}</tr></thead><tbody>
-      {team.data.map((m) => <tr key={m.email} className="border-t border-border"><td className="p-3 font-semibold">{m.name}</td><td data-label={t('Email')} className="break-all p-3">{m.email}</td><td data-label={t('Role')} className="p-3">{t(m.role)}</td><td data-label={t('State')} className="p-3">{m.status === 'active' ? t('Can sign in') : t('Invited, not joined yet')}</td>{owner && <td className="p-3 text-end max-lg:text-start">{m.role !== 'Owner' && <ConfirmStep tone="danger" label={t('Remove')} busy={removing === m.id} testId={`team-remove-${m.id}`}
-        question={tf("Remove {name}? They are signed out at once and can't come back unless you invite them again. Their work stays.", { name: m.name })} yes={t('Yes, remove')} onYes={() => remove(m)} />}</td>}</tr>)}
-      {team.data.length === 0 && session && <tr className="border-t border-border"><td className="p-3 font-semibold">{session.name}</td><td data-label={t('Email')} className="break-all p-3">{session.email}</td><td data-label={t('Role')} className="p-3">{t('You')}</td><td data-label={t('State')} className="p-3">{t('Can sign in')}</td></tr>}
-    </tbody></table></div>}
-    {team.data && !owner && <p className="text-[14px] text-muted-foreground">{t('To add someone, ask the owner of your company\'s account.')}</p>}
-    {owner && <Section title={t('Invite a colleague')}><form className={card} onSubmit={invite}>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-        <label><span className={label}>{t('Full name')}</span><input className={field} required minLength={2} value={name} onChange={(e) => setName(e.target.value)} /></label>
-        <label><span className={label}>{t('Work email')}</span><input className={field} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-        <button className={primary} disabled={busy}>{busy ? t('One moment…') : emailOn ? t('Send invitation') : t('Make an invitation link')}</button>
-      </div>
-      {!emailOn && <p className="mt-2 text-[14px] text-muted-foreground" data-testid="invite-email-off">{t("ORKIVA can't send email right now, so you get a link to send them yourself.")}</p>}
-      <Problem text={problem} />
-      {message && <p role="status" className="mt-2 text-[14px] text-emerald-600">{message}</p>}
-      {link && <InviteLink link={link} />}
-    </form></Section>}
+  const people: TeamMember[] = team.data ?? [];
+  const state = (m: TeamMember) => (m.status === 'active' ? t('Can sign in') : t('Invited, not joined yet'));
+  const opened = people.find((m) => m.id === openId);
+  const wanted = search.trim().toLowerCase();
+  const shown = wanted ? people.filter((m) => `${m.name} ${m.email}`.toLowerCase().includes(wanted)) : people;
+  return <Page testId="team" title={t('Your team')} actions={owner ? <button type="button" className={primary} onClick={() => setInviting(true)} data-testid="button-invite-colleague">{t('Invite a colleague')}</button> : undefined}>
+    <Problem text={team.error} onRetry={team.refresh} />
+    {removed && <p role="status" className="text-[15px] font-medium text-emerald-700 dark:text-emerald-400" data-testid="team-removed">{removed}</p>}
+    {!team.data ? (team.error ? null : <Loading />) : <div className="space-y-3">
+      {people.length > SEARCH_FROM && <SearchBox label={t('Find a person')} value={search} onChange={setSearch} found={tf('People found: {n}', { n: shown.length })} testId="team-search" />}
+      {wanted && shown.length === 0 ? <p className={quietLine}>{t('Nobody matches. Try a name or part of an email.')}</p> : <Rows label={t('Your team')}>
+        {shown.map((m) => <Row key={m.email} lead={<Tile kind={THINGS.person} />} title={m.name} line={<><bdi>{m.email}</bdi>{m.status !== 'active' && <span className="block text-amber-700 dark:text-amber-400">{state(m)}</span>}</>} end={<span className="text-muted-foreground">{m.email === session?.email ? t('You') : t(m.role)}</span>}
+          {...(owner && m.role !== 'Owner' ? { onClick: () => { setRemoveProblem(''); setOpenId(m.id); }, opens: 'dialog' as const, testId: `team-open-${m.id}` } : {})} />)}
+        {people.length === 0 && session && <Row lead={<Tile kind={THINGS.person} />} title={session.name} line={<bdi>{session.email}</bdi>} end={<span className="text-muted-foreground">{t('You')}</span>} />}
+      </Rows>}
+      {!owner && <p className={quietLine}>{t('To add someone, ask the owner of your company\'s account.')}</p>}
+    </div>}
+    {opened && <Sheet title={opened.name} onClose={() => setOpenId('')} testId="team-person">
+      <dl className="divide-y divide-border text-[16px]">{([[t('Email'), <bdi key="email">{opened.email}</bdi>], [t('Role'), t(opened.role)], [t('State'), state(opened)]] as Array<[string, ReactNode]>).map(([name_, value]) => <div key={name_} className="flex flex-wrap items-baseline justify-between gap-x-4 py-3"><dt className="text-[15px] text-muted-foreground">{name_}</dt><dd className="min-w-0 [overflow-wrap:anywhere]">{value}</dd></div>)}</dl>
+      <Problem text={removeProblem} />
+      <div className="flex flex-wrap"><ConfirmStep tone="danger" label={t('Remove')} busy={removing === opened.id} testId={`team-remove-${opened.id}`}
+        question={tf("Remove {name}? They are signed out at once and can't come back unless you invite them again. Their work stays.", { name: opened.name })} yes={t('Yes, remove')} onYes={() => remove(opened)} /></div>
+    </Sheet>}
+    {inviting && <SidePanel testId="invite-colleague" title={t('Invite a colleague')} onClose={() => { setInviting(false); setLink(null); setMessage(''); setProblem(''); setName(''); setEmail(''); }}
+      unsaved={link && !linkCopied ? t('The link is shown only now. Copy it before you close.') : name || email ? t("This invitation isn't sent yet.") : ''}
+      footer={<button type="submit" form="invite-colleague-form" className={mainButton} disabled={busy}>{busy ? t('One moment…') : emailOn ? t('Send invitation') : t('Make an invitation link')}</button>}>
+      <form id="invite-colleague-form" className="space-y-4" onSubmit={invite}>
+        {!emailOn && <p className={quietLine} data-testid="invite-email-off">{t("ORKIVA can't send email right now, so you get a link to send them yourself.")}</p>}
+        <label className="block"><span className={label}>{t('Full name')}</span><input className={field} required minLength={2} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" /></label>
+        <label className="block"><span className={label}>{t('Work email')}</span><input className={field} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" /></label>
+        <Problem text={problem} />
+        {message && <p role="status" className="text-[15px] text-emerald-700 dark:text-emerald-400">{message}</p>}
+        {link && <InviteLink link={link} onCopied={() => setLinkCopied(true)} />}
+      </form>
+    </SidePanel>}
   </Page>;
 }
 
@@ -423,12 +471,9 @@ function RegulatorCountriesPanel() {
     {!offices.data ? (offices.error ? null : <Loading />) : <>
       {offices.data.offices.length === 0
         ? <p className={quietLine}>{canChangeOffices ? t('No office yet. Invite its first reviewer under People.') : t('No office yet.')}</p>
-        : <ul className={rowsCard}>{offices.data.offices.map((o) => <li key={o.organizationId} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 text-[14px] sm:px-5" data-testid={`office-${o.organizationId}`}>
-          <b className="min-w-0 break-words font-semibold">{o.name}</b>
-          {canChangeOffices
-            ? <div role="group" aria-label={o.name} className="flex flex-wrap gap-x-4 gap-y-1">{COUNTRIES.map((c) => <label key={c.code} className="flex min-h-[44px] cursor-pointer items-center gap-2 sm:min-h-[32px]"><input type="checkbox" className="h-4 w-4" disabled={busy === o.organizationId} checked={o.countries.includes(c.code)} onChange={() => void toggle(o.organizationId, o.countries, c.code)} />{t(c.name)}</label>)}</div>
-            : <span className="text-muted-foreground" data-testid={`office-countries-${o.organizationId}`}>{placeList(COUNTRIES.filter((c) => o.countries.includes(c.code)).map((c) => t(c.name)))}</span>}
-        </li>)}</ul>}
+        : <Rows>{offices.data.offices.map((o) => <Row key={o.organizationId} testId={`office-${o.organizationId}`} lead={<Tile kind={THINGS.government} />} title={o.name}
+          line={canChangeOffices ? undefined : <span data-testid={`office-countries-${o.organizationId}`}>{placeList(COUNTRIES.filter((c) => o.countries.includes(c.code)).map((c) => t(c.name)))}</span>}
+          below={canChangeOffices ? <div role="group" aria-label={o.name} className="flex flex-wrap gap-x-5 text-[15px]">{COUNTRIES.map((c) => <label key={c.code} className="flex min-h-[44px] cursor-pointer items-center gap-2"><input type="checkbox" className="h-5 w-5" disabled={busy === o.organizationId} checked={o.countries.includes(c.code)} onChange={() => void toggle(o.organizationId, o.countries, c.code)} />{t(c.name)}</label>)}</div> : undefined} />)}</Rows>}
       <p className="text-[13px] text-muted-foreground">{offices.data.countries.map((c) => tf('{country}: {currency}, VAT {n}%', { country: t(c.name), currency: c.currency, n: c.vatPercent })).join(' · ')}</p>
       {!canChangeOffices && <p className="text-[13px] text-muted-foreground" data-testid="regulator-countries-read-only">{t('Only a Super Admin can change this.')}</p>}
     </>}
@@ -463,13 +508,11 @@ function PartnersPanel() {
   const rows = partners.data ?? [];
   return <Section title={t('Programmatic partners')} hint={t('Partners book through the API. Their ads still get checked.')} testId="partners-panel">
     <Problem text={partners.error} onRetry={partners.refresh} />
-    {!loaded.data ? (loaded.error ? null : <Loading />) : rows.length === 0 ? <p className={quietLine}>{t('No partners yet.')}</p> : <ul className={rowsCard}>{rows.map((p) => <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 text-[14px] sm:px-5">
-      <div className="min-w-0"><b className="break-words font-semibold">{p.name}</b><p className="break-all text-[13px] text-muted-foreground">{p.contactEmail}</p>
-        <p className="text-[13px] text-muted-foreground">{t('Key starts')} <bdi dir="ltr">{p.keyPrefix}…</bdi> · {t('Last used')} {p.lastUsedAt ? when(p.lastUsedAt) : t('Not yet')}</p></div>
-      {p.status === 'active' ? <ConfirmStep tone="danger" label={t('Turn off key')} question={tf("Turn off {name}'s key? It stops working at once and can't be turned on again. They would need a new key.", { name: p.name })} yes={t('Yes, turn it off')} busy={busy} onYes={() => revoke(p.id, p.name)} testId={`partner-off-${p.id}`} /> : <span className="text-muted-foreground">{t('Turned off')}</span>}
-    </li>)}</ul>}
-    {done && <p role="status" className="text-[14px] text-emerald-600 dark:text-emerald-400">{done}</p>}
-    {key && <div className="rounded-lg bg-amber-500/10 p-4 text-[14px]" data-testid="partner-key">
+    {!loaded.data ? (loaded.error ? null : <Loading />) : rows.length === 0 ? <p className={quietLine}>{t('No partners yet.')}</p> : <Rows>{rows.map((p) => <Row key={p.id} lead={<Tile kind={THINGS.company} />} title={p.name}
+      line={<><bdi>{p.contactEmail}</bdi><span className="block">{t('Key starts')} <bdi dir="ltr">{p.keyPrefix}…</bdi> · {t('Last used')} {p.lastUsedAt ? when(p.lastUsedAt) : t('Not yet')}</span></>} end={p.status === 'active' ? undefined : <span className="text-muted-foreground">{t('Turned off')}</span>}
+      below={p.status === 'active' ? <div className="flex flex-wrap"><ConfirmStep tone="danger" label={t('Turn off key')} question={tf("Turn off {name}'s key? It stops working at once and can't be turned on again. They would need a new key.", { name: p.name })} yes={t('Yes, turn it off')} busy={busy} onYes={() => revoke(p.id, p.name)} testId={`partner-off-${p.id}`} /></div> : undefined} />)}</Rows>}
+    {done && <p role="status" className="text-[15px] text-emerald-600 dark:text-emerald-400">{done}</p>}
+    {key && <div className="rounded-lg bg-amber-500/10 p-4 text-[15px]" data-testid="partner-key">
       <b>{t("Copy this key now. It won't be shown again.")}</b>
       <code dir="ltr" className="mt-1 block select-all break-all text-start">{key}</code>
       <p className="mt-1 text-muted-foreground">{t('The partner sends it as "Authorization: Partner <key>" to /api/partner/inventory and /api/partner/orders.')}</p>
@@ -514,20 +557,20 @@ function InvitePanel({ onInvited, onClose }: { onInvited: () => void; onClose: (
     unsaved={link && !copied ? t('The link is shown only now. Copy it before you close.') : form.email || form.name || form.organizationName && newOffice ? t("This invitation isn't sent yet.") : ''}
     footer={<button type="submit" form="invite-people" className={`${primary} max-sm:w-full`} disabled={busy || (newOffice && !form.countries.length)} data-testid="invite-send">{busy ? t('One moment…') : emailOn ? t('Send invitation') : t('Make an invitation link')}</button>}>
     <form id="invite-people" className="space-y-4" onSubmit={submit} data-testid="invite-people">
-      {!emailOn && <p className="rounded-lg bg-amber-500/10 px-4 py-3 text-[14px]" data-testid="invite-email-off">{t("Email isn't set up, so you get a one-time link to pass on yourself. Reviewers and ORKIVA staff also need an emailed code at each sign-in, so set up email before they start.")}</p>}
+      {!emailOn && <p className="rounded-lg bg-amber-500/10 px-4 py-3 text-[15px]" data-testid="invite-email-off">{t("Email isn't set up, so you get a one-time link to pass on yourself. Reviewers and ORKIVA staff also need an emailed code at each sign-in, so set up email before they start.")}</p>}
       <label className="block"><span className={label}>{t('Who')}</span><select className={field} value={form.kind} onChange={(e) => set({ kind: e.target.value as 'regulator' | 'team' })} data-testid="invite-kind"><option value="regulator">{t('Government reviewer')}</option><option value="team">{t('ORKIVA team member')}</option></select></label>
       {reviewer && <label className="block"><span className={label}>{t('Government office')}</span><select className={field} value={form.officeId} onChange={(e) => set({ officeId: e.target.value })} data-testid="invite-office">
         <option value="">{t('A new office')}</option>
         {(offices.data ?? []).map((office) => <option key={office.organizationId} value={office.organizationId}>{office.name}</option>)}
       </select></label>}
       {newOffice && <label className="block"><span className={label}>{t("The new office's name")}</span><input className={field} required minLength={2} placeholder={t('e.g. Dubai Municipality')} value={form.organizationName} onChange={(e) => set({ organizationName: e.target.value })} data-testid="invite-office-name" /></label>}
-      {newOffice && <fieldset><legend className={label}>{t('Reviews ads for')}</legend><div className="flex flex-wrap gap-x-4 gap-y-1 text-[14px]" data-testid="invite-countries">{COUNTRIES.map((c) => <label key={c.code} className="flex min-h-[44px] cursor-pointer items-center gap-2"><input type="checkbox" className="h-4 w-4" checked={form.countries.includes(c.code)}
+      {newOffice && <fieldset><legend className={label}>{t('Reviews ads for')}</legend><div className="flex flex-wrap gap-x-4 gap-y-1 text-[15px]" data-testid="invite-countries">{COUNTRIES.map((c) => <label key={c.code} className="flex min-h-[44px] cursor-pointer items-center gap-2"><input type="checkbox" className="h-4 w-4" checked={form.countries.includes(c.code)}
         onChange={() => set({ countries: form.countries.includes(c.code) ? form.countries.filter((x) => x !== c.code) : [...form.countries, c.code] })} />{t(c.name)}</label>)}</div></fieldset>}
       {reviewer && form.officeId && <p className={quietLine}>{tf('They join this office and review the same countries: {countries}.', { countries: placeList((offices.data?.find((o) => o.organizationId === form.officeId)?.countries ?? []).map((c) => t(countryName(c)))) })}</p>}
       <label className="block"><span className={label}>{t('Full name')}</span><input className={field} required minLength={2} value={form.name} onChange={(e) => set({ name: e.target.value })} data-testid="invite-name" /></label>
       <label className="block"><span className={label}>{t('Email')}</span><input className={field} required type="email" value={form.email} onChange={(e) => set({ email: e.target.value })} data-testid="invite-email" /></label>
       <Problem text={problem} />
-      {message && <p role="status" className="text-[14px] text-emerald-600 dark:text-emerald-400">{message}</p>}
+      {message && <p role="status" className="text-[15px] text-emerald-600 dark:text-emerald-400">{message}</p>}
       {link && <InviteLink link={link} onCopied={() => setCopied(true)} />}
     </form>
   </SidePanel>;
@@ -607,14 +650,14 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
       const o = others[cur];
       return <>
         <Section title={t('Waiting on the team')}>
-          <WaitingList rows={[
-            { id: 'ads', href: '/approvals-queue', name: t('Ads waiting for approval'), value: tot.adsWaiting },
-            ...(tot.paymentsPending || tot.payoutsPending ? [{ id: 'pending', href: '/admin/money', name: t('Payments to check'), value: (tot.paymentsPending ?? 0) + (tot.payoutsPending ?? 0), tone: 'bad' as const }] : []),
-            { id: 'payouts', href: '/admin/money', name: t('Payouts to send'), value: payouts, hint: payouts ? aed(tot.payoutsRequestedAed) : undefined },
-            { id: 'invoices', href: '/admin/money', name: t('Unpaid invoices'), value: unpaid, tone: tot.invoicesOverdue ? 'bad' : 'warn' },
-            { id: 'checks', href: '/admin/company-checks', name: t('Company checks waiting'), value: checksWaiting },
-            { id: 'support', href: '/support-inbox', name: t('Open support requests'), value: tot.openTickets },
-            { id: 'customers', href: '/admin/customers', name: t('Customers needing attention'), value: crm ? crm.needingAttention : null },
+          <WaitingTiles rows={[
+            { id: 'ads', href: '/approvals-queue', name: t('Ads waiting for approval'), value: tot.adsWaiting, kind: THINGS.ad },
+            ...(tot.paymentsPending || tot.payoutsPending ? [{ id: 'pending', href: '/admin/money', name: t('Payments to check'), value: (tot.paymentsPending ?? 0) + (tot.payoutsPending ?? 0), kind: THINGS.bill, bad: true }] : []),
+            { id: 'payouts', href: '/admin/money', name: t('Payouts to send'), value: payouts, kind: THINGS.payout, hint: payouts ? aed(tot.payoutsRequestedAed) : undefined },
+            { id: 'invoices', href: '/admin/money', name: t('Unpaid invoices'), value: unpaid, kind: THINGS.bill, bad: tot.invoicesOverdue > 0, hint: tot.invoicesOverdue ? tf('Overdue: {n}', { n: tot.invoicesOverdue }) : undefined },
+            { id: 'checks', href: '/admin/company-checks', name: t('Company checks waiting'), value: checksWaiting, kind: THINGS.company },
+            { id: 'support', href: '/support-inbox', name: t('Open support requests'), value: tot.openTickets, kind: THINGS.help },
+            { id: 'customers', href: '/admin/customers', name: t('Customers needing attention'), value: crm ? crm.needingAttention : null, kind: THINGS.person },
           ]} />
         </Section>
         <Section title={t('Screens and bookings')}>
@@ -639,7 +682,7 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
             </>}
           </div>
         </Section>
-        <p className="flex flex-wrap gap-x-6 text-[14px]">{([['/screen-health', t('Screen health')], ['/listings', t('Prices and slots')]] as const).map(([href, name]) => <Link key={href} href={href} className="inline-flex min-h-[44px] items-center font-medium text-primary hover:underline">{name}</Link>)}</p>
+        <p className="flex flex-wrap gap-x-6 text-[15px]">{([['/screen-health', t('Screen health')], ['/listings', t('Prices and slots')]] as const).map(([href, name]) => <Link key={href} href={href} className="inline-flex min-h-[44px] items-center font-medium text-accent hover:underline">{name}</Link>)}</p>
       </>;
     })()}
   </>);
@@ -647,122 +690,168 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
 
 // ------------------------------------------------------------------ ORKIVA team: money
 
-/** Payouts to send, bills not paid yet, refund requests and credit notes. */
+type MoneyKind = 'check' | 'payout' | 'invoice';
+/** What opens from a money row: the amount and who it is for on top, then what can be done with it, then what came of it. */
+function MoneyPanel({ title, subtitle, amount, state, done, problem, next, onClose, testId, children }: {
+  title: string; subtitle: string; amount: string; state?: ReactNode; done: string; problem: string; /** Opens the next one waiting, once this one is dealt with. */ next?: () => void; onClose: () => void; testId: string; children: ReactNode;
+}) {
+  return <SidePanel testId={testId} title={title} subtitle={subtitle} onClose={onClose}
+    footer={done ? <div className="flex flex-wrap gap-2">{next && <button type="button" className={`${primary} max-sm:w-full`} onClick={next} data-testid="money-next">{t('Open the next one')}</button>}<MoneyClose /></div> : undefined}>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2"><BigAmount value={amount} />{state}</div>
+      {done && <p role="status" className="rounded-lg bg-emerald-500/10 px-4 py-3 text-[15px] font-medium text-emerald-800 dark:text-emerald-300" data-testid="money-done">{done}</p>}
+      <Problem text={problem} />
+      {!done && children}
+    </div>
+  </SidePanel>;
+}
+function MoneyClose() {
+  const close = usePanelClose();
+  return <button type="button" className={`${quiet} max-sm:w-full`} onClick={() => close()}>{t('Back to the list')}</button>;
+}
+
+/** Payouts to send, bills not paid yet, refund requests and credit notes. Each opens on its own, so nothing is pressed on the wrong one. */
 function MoneyPanels({ data, onChanged }: { data: AdminOverview; onChanged: () => Promise<unknown> | void }) {
   const [problem, setProblem] = useState('');
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState('');
-  // What a money action did, said at the top of the page.
+  // What a money action did, said where it was pressed.
   const [done, setDone] = useState('');
+  const [open, setOpen] = useState<{ kind: MoneyKind; id: string } | null>(null);
+  const [allUnpaid, setAllUnpaid] = useState(false);
+  const [search, setSearch] = useState('');
   // Payouts whose bank account finance has checked with the owner, when it changed lately.
   const [checkedAccounts, setChecked] = useState<Record<string, boolean>>({});
   const run = async (id: string, action: () => Promise<unknown>, after: string | ((result: unknown) => string)) => {
     setBusy(id); setProblem(''); setDone('');
     try { const result = await action(); setDone(typeof after === 'function' ? after(result) : after); await onChanged(); } catch (error) { setProblem(errorText(error)); } finally { setBusy(''); }
   };
+  const show = (kind: MoneyKind, id: string) => { setProblem(''); setDone(''); setOpen({ kind, id }); };
+  const close = () => { setOpen(null); setProblem(''); setDone(''); };
   const note = (id: string) => notes[id] ?? '';
   const setNoteFor = (id: string, value: string) => setNotes((all) => ({ ...all, [id]: value }));
+  const checking = paymentsToCheck(data);
   const waiting = data.payouts.filter((p) => p.status === 'requested');
-  const unpaid = data.invoices.filter((i) => i.status === 'due');
-  const fold = 'inline-flex min-h-[44px] cursor-pointer items-center text-[14px] font-medium text-muted-foreground hover:text-foreground sm:min-h-[32px]';
+  const unpaid = data.invoices.filter((i) => i.status === 'due').sort((a, b) => Number(Boolean(b.overdue)) - Number(Boolean(a.overdue)));
+  const wanted = search.trim().toLowerCase();
+  const foundUnpaid = wanted ? unpaid.filter((row) => [row.data.brandName, row.data.title, billName(row)].some((text) => text.toLowerCase().includes(wanted))) : unpaid;
+  const shownUnpaid = allUnpaid || wanted ? foundUnpaid : unpaid.slice(0, FIRST_UNPAID);
+  const nextOf = (kind: MoneyKind, rows: Array<{ id: string }>) => { const next = rows.find((row) => row.id !== open?.id); return next ? () => show(kind, next.id) : undefined; };
+  const payout = open?.kind === 'payout' ? data.payouts.find((p) => p.id === open.id) : undefined;
+  const invoice = open?.kind === 'invoice' ? data.invoices.find((row) => row.id === open.id) : undefined;
+  // Once it is answered, the row leaves the list: what it was stays on top of the panel.
+  const lastCheck = useRef<PaymentToCheck | null>(null);
+  const check = open?.kind === 'check' ? checking.find((row) => row.id === open.id) ?? (lastCheck.current?.id === open.id ? lastCheck.current : undefined) : undefined;
+  if (check) lastCheck.current = check;
+  const accountTold = (p: AdminOverview['payouts'][number]) => p.accountChanged && !checkedAccounts[p.id];
   return <>
-    {(done || problem) && <div className="sticky top-[calc(60px+env(safe-area-inset-top))] z-20 rounded-lg bg-card">
-      {done && <p role="status" className="rounded-lg border border-emerald-600/25 bg-emerald-50 px-4 py-3 text-[14px] font-medium text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200" data-testid="money-done">{done}</p>}
-      <Problem text={problem} />
-    </div>}
-    <PaymentsToCheck data={data} busy={busy} onSettle={(id, action, after) => run(id, action, after)} />
+    {checking.length > 0 && <Section title={t('Payments to check')} hint={t("The payment company didn't say whether these went through.")}>
+      <Rows>{checking.map((row) => <Row key={row.id} lead={<Tile kind={row.kind === 'payouts' ? THINGS.payout : THINGS.bill} />} title={row.name} line={`${row.what} · ${when(row.at)}`} end={<b className={amountClass}>{row.amount}</b>} onClick={() => show('check', row.id)} opens="dialog" testId={`pending-${row.id}`} />)}</Rows>
+    </Section>}
     <Section title={t('Payouts to send')} action={waiting.length > 0 ? <CopyPayouts rows={waiting} /> : undefined}>
-      {waiting.length === 0 ? <p className={quietLine}>{t('No payouts waiting.')}</p> : <ul className={rowsCard}>{waiting.map((p, index) => {
-        const amount = aed(p.data.amountAed, p.data.currency);
-        const name = p.data.ownerName;
-        const unchecked = p.accountChanged && !checkedAccounts[p.id];
-        return <li key={p.id} className="space-y-3 p-4 text-[14px] sm:px-5" data-testid={`payout-${p.id}`}>
-          <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><b className="break-words font-semibold">{name}</b><p className="text-[13px] text-muted-foreground">{tf('Asked by {name} · {when}', { name: p.data.requestedBy, when: when(p.data.requestedAt) })}</p></div><b className="text-[17px] font-semibold tabular-nums">{amount}</b></div>
-          <PayoutBankDetails payoutId={p.id} changed={p.accountChanged} checked={checkedAccounts[p.id]} onChecked={(checked) => setChecked((all) => ({ ...all, [p.id]: checked }))} />
-          <div className="flex flex-wrap gap-2">
-            <ConfirmStep tone={index === 0 ? 'main' : 'plain'} label={t('Send with payment provider')} busy={busy === p.id} disabled={unchecked} testId={`payout-send-${p.id}`}
-              question={tf("Send {amount} to {name} now? Once it's sent you can't take it back here.", { amount, name })} yes={tf('Yes, send {amount}', { amount })}
-              onYes={() => run(p.id, () => decidePayout(p.id, 'send', note(p.id), '', checkedAccounts[p.id]), (result) => { const live = (result as { data?: { decision?: { live?: boolean } } }).data?.decision?.live; return tf(live ? '{amount} was sent to {name}. They were told by email.' : '{amount} to {name} is recorded as sent on the test ledger. No real money moved.', { amount, name }); })} />
-          </div>
-          <details data-testid={`payout-more-${p.id}`}><summary className={fold}>{t('Paid by bank transfer, or reject')}</summary>
-            <div className="space-y-4 pt-2">
-              <div className="flex flex-wrap items-end gap-2">
-                <label className="min-w-0 flex-1 basis-[220px]"><span className={label}>{t('Bank transfer reference')}</span><input className={field} value={note(`ref-${p.id}`)} onChange={(e) => setNoteFor(`ref-${p.id}`, e.target.value)} data-testid={`payout-ref-${p.id}`} /></label>
-                <ConfirmStep label={t('Mark paid by bank transfer')} busy={busy === p.id} disabled={note(`ref-${p.id}`).trim().length < 4 || unchecked} testId={`payout-paid-${p.id}`}
-                  question={tf('Mark {amount} to {name} as paid, with reference {ref}? Do this only after the bank shows the transfer.', { amount, name, ref: note(`ref-${p.id}`).trim() })} yes={t('Yes, mark it paid')}
-                  onYes={() => run(p.id, () => decidePayout(p.id, 'paid-by-transfer', note(p.id), note(`ref-${p.id}`).trim(), checkedAccounts[p.id]), tf('{amount} to {name} is marked as paid.', { amount, name }))} />
-              </div>
-              <div className="flex flex-wrap items-end gap-2">
-                <label className="min-w-0 flex-1 basis-[220px]"><span className={label}>{t('Note (needed to reject)')}</span><input className={field} value={note(p.id)} onChange={(e) => setNoteFor(p.id, e.target.value)} data-testid={`payout-note-${p.id}`} /></label>
-                <ConfirmStep tone="danger" label={t('Reject')} busy={busy === p.id} disabled={note(p.id).trim().length < 5} testId={`payout-reject-${p.id}`}
-                  question={tf('Reject the payout of {amount} to {name}? They get your note, and the money stays ready for them to ask again.', { amount, name })} yes={t('Yes, reject it')}
-                  onYes={() => run(p.id, () => decidePayout(p.id, 'reject', note(p.id)), tf('The payout to {name} was rejected. They have your note.', { name }))} />
-              </div>
-            </div>
-          </details>
-        </li>;
-      })}</ul>}
+      {waiting.length === 0 ? <p className={quietLine}>{t('No payouts waiting.')}</p> : <Rows>{waiting.map((p) => <Row key={p.id} lead={<Tile kind={THINGS.payout} />} title={p.data.ownerName}
+        line={<>{tf('Asked by {name} · {when}', { name: p.data.requestedBy, when: when(p.data.requestedAt) })}{accountTold(p) && <span className="block text-amber-700 dark:text-amber-400">{t('Bank account changed, check it first')}</span>}</>}
+        end={<b className={amountClass}>{aed(p.data.amountAed, p.data.currency)}</b>} onClick={() => show('payout', p.id)} opens="dialog" testId={`payout-${p.id}`} />)}</Rows>}
     </Section>
 
     <Section title={t('Unpaid invoices')}>
-      {unpaid.length === 0 ? <p className={quietLine}>{t('Every invoice is paid.')}</p> : <ul className={rowsCard}>{unpaid.map((row) => {
-        const amount = aed(row.data.totalAed, row.data.currency);
-        return <li key={row.id} className="p-4 text-[14px] sm:px-5" data-testid={`unpaid-${row.id}`}>
-          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1"><div className="min-w-0"><b className="break-words font-semibold">{row.data.brandName}</b> · {row.data.title}<p className="text-[13px] text-muted-foreground">{billName(row)}</p></div><span className="flex items-center gap-3"><b className="font-semibold tabular-nums">{amount}</b><InvoiceState row={row} /></span></div>
-          <details className="mt-1"><summary className={fold} data-testid={`unpaid-more-${row.id}`}>{t('Mark paid or cancel')}</summary>
-            <div className="space-y-4 pt-2">
-              <div className="flex flex-wrap items-end gap-2">
-                <label className="min-w-0 flex-1 basis-[220px]"><span className={label}>{t('Bank transfer reference')}</span><input className={field} data-testid={`invoice-ref-${row.id}`} value={note(row.id)} onChange={(e) => setNoteFor(row.id, e.target.value)} /></label>
-                <ConfirmStep label={t('Mark paid by bank transfer')} busy={busy === row.id} disabled={note(row.id).trim().length < 4} testId={`button-mark-paid-${row.id}`}
-                  question={tf('Mark {amount} from {name} as paid, with reference {ref}? Their ad can then play. Do this only after the money is in the bank.', { amount, name: row.data.brandName, ref: note(row.id).trim() })} yes={t('Yes, mark it paid')}
-                  onYes={() => run(row.id, () => markInvoicePaid(row.id, note(row.id)), tf('The bill of {amount} for {name} is marked as paid.', { amount, name: row.data.brandName }))} />
-              </div>
-              {row.data.submissionId && <CancelUnpaid title={row.data.title} busy={busy === row.id} onCancel={() => run(row.id, () => cancelAd(row.data.submissionId!), t('The ad and its bill are cancelled, and the slots are free again.'))} id={row.id} />}
-              <InvoiceReference id={row.id} />
-            </div>
-          </details>
-        </li>;
-      })}</ul>}
+      {unpaid.length === 0 ? <p className={quietLine}>{t('Every invoice is paid.')}</p> : <>
+        {unpaid.length > SEARCH_FROM && <SearchBox label={t('Find a brand, an ad or an invoice')} value={search} onChange={setSearch} found={tf('Invoices found: {n}', { n: foundUnpaid.length })} testId="unpaid-search" />}
+        {foundUnpaid.length === 0 ? <p className={quietLine}>{t('Nothing matches. Try a shorter word.')}</p>
+          : <Rows>{shownUnpaid.map((row) => <Row key={row.id} lead={<Tile kind={THINGS.bill} />} title={row.data.brandName} line={<>{row.data.title}<span className="mt-1 block"><InvoiceState row={row} /></span></>} end={<b className={amountClass}>{aed(row.data.totalAed, row.data.currency)}</b>} onClick={() => show('invoice', row.id)} opens="dialog" testId={`unpaid-${row.id}`} />)}</Rows>}
+        {!wanted && unpaid.length > FIRST_UNPAID && <button type="button" className={quiet} aria-expanded={allUnpaid} onClick={() => setAllUnpaid(!allUnpaid)} data-testid="button-more-unpaid">{allUnpaid ? t('Show fewer') : tf('Show all {n}', { n: unpaid.length })}</button>}
+      </>}
     </Section>
 
     <RefundRequestsPanel />
     <CreditNotesPanel />
+
+    {check && <MoneyPanel testId="money-check" title={check.name} subtitle={`${check.what} · ${when(check.at)}`} amount={check.amount} done={done} problem={problem} next={nextOf('check', checking)} onClose={close}>
+      <CheckPayment key={check.id} row={check} busy={busy} onSettle={(id, action, after) => run(id, action, after)} />
+    </MoneyPanel>}
+
+    {payout && (() => {
+      const p = payout;
+      const amount = aed(p.data.amountAed, p.data.currency);
+      const name = p.data.ownerName;
+      const unchecked = accountTold(p);
+      return <MoneyPanel testId="money-payout" title={name} subtitle={tf('Asked by {name} · {when}', { name: p.data.requestedBy, when: when(p.data.requestedAt) })} amount={amount} done={done} problem={problem} next={nextOf('payout', waiting)} onClose={close}>
+        {p.status !== 'requested' ? <p className={quietLine}>{t('This payout is no longer waiting.')}</p> : <div key={p.id} className="space-y-6">
+          <PayoutBankDetails payoutId={p.id} changed={p.accountChanged} checked={checkedAccounts[p.id]} onChecked={(checked) => setChecked((all) => ({ ...all, [p.id]: checked }))} />
+          <div className="flex flex-wrap gap-2">
+            <ConfirmStep tone="main" label={t('Send with payment provider')} busy={busy === p.id} disabled={unchecked} testId={`payout-send-${p.id}`}
+              question={tf("Send {amount} to {name} now? Once it's sent you can't take it back here.", { amount, name })} yes={tf('Yes, send {amount}', { amount })}
+              onYes={() => run(p.id, () => decidePayout(p.id, 'send', note(p.id), '', checkedAccounts[p.id]), (result) => { const live = (result as { data?: { decision?: { live?: boolean } } }).data?.decision?.live; return tf(live ? '{amount} was sent to {name}. They were told by email.' : '{amount} to {name} is recorded as sent on the test ledger. No real money moved.', { amount, name }); })} />
+          </div>
+          <details className="border-t border-border pt-4" data-testid={`payout-more-${p.id}`}><summary className={moneyFold}>{t('Paid by bank transfer, or reject')}</summary>
+            <div className="space-y-6 pt-3">
+              <div className="space-y-3">
+                <label className="block"><span className={label}>{t('Bank transfer reference')}</span><input className={field} value={note(`ref-${p.id}`)} onChange={(e) => setNoteFor(`ref-${p.id}`, e.target.value)} data-testid={`payout-ref-${p.id}`} /></label>
+                <div className="flex flex-wrap"><ConfirmStep label={t('Mark paid by bank transfer')} busy={busy === p.id} disabled={note(`ref-${p.id}`).trim().length < 4 || unchecked} testId={`payout-paid-${p.id}`}
+                  question={tf('Mark {amount} to {name} as paid, with reference {ref}? Do this only after the bank shows the transfer.', { amount, name, ref: note(`ref-${p.id}`).trim() })} yes={t('Yes, mark it paid')}
+                  onYes={() => run(p.id, () => decidePayout(p.id, 'paid-by-transfer', note(p.id), note(`ref-${p.id}`).trim(), checkedAccounts[p.id]), tf('{amount} to {name} is marked as paid.', { amount, name }))} /></div>
+              </div>
+              <div className="space-y-3">
+                <label className="block"><span className={label}>{t('Note (needed to reject)')}</span><input className={field} value={note(p.id)} onChange={(e) => setNoteFor(p.id, e.target.value)} data-testid={`payout-note-${p.id}`} /></label>
+                <div className="flex flex-wrap"><ConfirmStep tone="danger" label={t('Reject')} busy={busy === p.id} disabled={note(p.id).trim().length < 5} testId={`payout-reject-${p.id}`}
+                  question={tf('Reject the payout of {amount} to {name}? They get your note, and the money stays ready for them to ask again.', { amount, name })} yes={t('Yes, reject it')}
+                  onYes={() => run(p.id, () => decidePayout(p.id, 'reject', note(p.id)), tf('The payout to {name} was rejected. They have your note.', { name }))} /></div>
+              </div>
+            </div>
+          </details>
+        </div>}
+      </MoneyPanel>;
+    })()}
+
+    {invoice && (() => {
+      const row = invoice;
+      const amount = aed(row.data.totalAed, row.data.currency);
+      return <MoneyPanel testId="money-invoice" title={row.data.brandName} subtitle={`${row.data.title} · ${billName(row)}`} amount={amount} state={<InvoiceState row={row} />} done={done} problem={problem} next={nextOf('invoice', unpaid)} onClose={close}>
+        <div key={row.id} className="space-y-6">
+          {row.status !== 'due' ? <p className={quietLine}>{t('Nothing left to do on this invoice.')}</p> : <>
+            <div className="space-y-3">
+              <label className="block"><span className={label}>{t('Bank transfer reference')}</span><input className={field} data-testid={`invoice-ref-${row.id}`} value={note(row.id)} onChange={(e) => setNoteFor(row.id, e.target.value)} /></label>
+              <div className="flex flex-wrap"><ConfirmStep tone="main" label={t('Mark paid by bank transfer')} busy={busy === row.id} disabled={note(row.id).trim().length < 4} testId={`button-mark-paid-${row.id}`}
+                question={tf('Mark {amount} from {name} as paid, with reference {ref}? Their ad can then play. Do this only after the money is in the bank.', { amount, name: row.data.brandName, ref: note(row.id).trim() })} yes={t('Yes, mark it paid')}
+                onYes={() => run(row.id, () => markInvoicePaid(row.id, note(row.id)), tf('The bill of {amount} for {name} is marked as paid.', { amount, name: row.data.brandName }))} /></div>
+            </div>
+            {row.data.submissionId && <div className="border-t border-border pt-4"><CancelUnpaid title={row.data.title} busy={busy === row.id} onCancel={() => run(row.id, () => cancelAd(row.data.submissionId!), t('The ad and its bill are cancelled, and the slots are free again.'))} id={row.id} /></div>}
+          </>}
+          <InvoiceReference id={row.id} />
+        </div>
+      </MoneyPanel>;
+    })()}
   </>;
 }
+const FIRST_UNPAID = 8;
+const moneyFold = 'inline-flex min-h-[44px] cursor-pointer items-center text-[15px] font-medium text-muted-foreground hover:text-foreground sm:min-h-[32px]';
 
-/** Payments and payouts the payment company never answered about. Finance looks each one up there, then says what happened. */
-function PaymentsToCheck({ data, busy, onSettle }: { data: AdminOverview; busy: string; onSettle: (id: string, action: () => Promise<unknown>, after: string) => void }) {
-  const [words, setWords] = useState<Record<string, { reason?: string; reference?: string }>>({});
-  const rows = [
-    ...data.invoices.filter((row) => row.status === 'pending').map((row) => ({ kind: 'invoices' as const, id: row.id, name: row.data.brandName, what: tf('Payment for {title}', { title: row.data.title }), amount: aed(row.data.totalAed, row.data.currency), at: row.data.paymentTry?.at ?? row.updatedAt })),
-    ...data.payouts.filter((row) => row.status === 'pending').map((row) => ({ kind: 'payouts' as const, id: row.id, name: row.data.ownerName, what: t('Payout'), amount: aed(row.data.amountAed, row.data.currency), at: row.data.paymentTry?.at ?? row.updatedAt })),
-  ];
-  if (!rows.length) return null;
-  return <Section title={t('Payments to check')}>
-    <p className={quietLine}>{t("The payment company didn't say whether these went through. Look each one up there by its reference below, then say what you found. Nothing can be paid or sent twice until you do.")}</p>
-    <ul className={rowsCard}>{rows.map((row) => {
-      const typed = words[row.id] ?? {};
-      const put = (part: { reason?: string; reference?: string }) => setWords((all) => ({ ...all, [row.id]: { ...all[row.id], ...part } }));
-      const reason = (typed.reason ?? '').trim();
-      const reference = (typed.reference ?? '').trim();
-      return <li key={row.id} className="space-y-3 p-4 text-[14px] sm:px-5" data-testid={`pending-${row.id}`}>
-        <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><b className="break-words font-semibold">{row.name}</b><p className="text-[13px] text-muted-foreground">{row.what} · {when(row.at)}</p></div><b className="text-[17px] font-semibold tabular-nums">{row.amount}</b></div>
-        <InvoiceReference id={row.id} />
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label><span className={label}>{t('How you checked')}</span><input className={field} maxLength={300} value={typed.reason ?? ''} onChange={(e) => put({ reason: e.target.value })} data-testid={`pending-reason-${row.id}`} /></label>
-          <label><span className={label}>{t("The payment company's reference, if it went through")}</span><input className={field} maxLength={80} value={typed.reference ?? ''} onChange={(e) => put({ reference: e.target.value })} data-testid={`pending-ref-${row.id}`} /></label>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <ConfirmStep label={t('It went through')} busy={busy === row.id} disabled={reason.length < 5 || reference.length < 4} testId={`pending-moved-${row.id}`}
-            question={tf('Record that {amount} went through for {name}?', { amount: row.amount, name: row.name })} yes={t('Yes, it went through')}
-            onYes={() => onSettle(row.id, () => settlePayment(row.kind, row.id, { moved: true, reason, reference }), tf('{amount} for {name} is recorded as paid.', { amount: row.amount, name: row.name }))} />
-          <ConfirmStep label={t('No money moved')} busy={busy === row.id} disabled={reason.length < 5} testId={`pending-not-moved-${row.id}`}
-            question={tf('Record that no money moved for {name}? It can then be paid or sent again.', { name: row.name })} yes={t('Yes, no money moved')}
-            onYes={() => onSettle(row.id, () => settlePayment(row.kind, row.id, { moved: false, reason }), tf('Recorded: no money moved for {name}.', { name: row.name }))} />
-        </div>
-      </li>;
-    })}</ul>
-  </Section>;
+type PaymentToCheck = { kind: 'invoices' | 'payouts'; id: string; name: string; what: string; amount: string; at: string };
+/** Payments and payouts the payment company never answered about. */
+const paymentsToCheck = (data: AdminOverview): PaymentToCheck[] => [
+  ...data.invoices.filter((row) => row.status === 'pending').map((row) => ({ kind: 'invoices' as const, id: row.id, name: row.data.brandName, what: tf('Payment for {title}', { title: row.data.title }), amount: aed(row.data.totalAed, row.data.currency), at: row.data.paymentTry?.at ?? row.updatedAt })),
+  ...data.payouts.filter((row) => row.status === 'pending').map((row) => ({ kind: 'payouts' as const, id: row.id, name: row.data.ownerName, what: t('Payout'), amount: aed(row.data.amountAed, row.data.currency), at: row.data.paymentTry?.at ?? row.updatedAt })),
+];
+
+/** Finance looks one payment up at the payment company, then says what happened. */
+function CheckPayment({ row, busy, onSettle }: { row: PaymentToCheck; busy: string; onSettle: (id: string, action: () => Promise<unknown>, after: string) => unknown }) {
+  const [typed, setTyped] = useState({ reason: '', reference: '' });
+  const reason = typed.reason.trim();
+  const reference = typed.reference.trim();
+  return <div className="space-y-4">
+    <p className={quietLine}>{t("The payment company didn't say whether this went through. Look it up there by the reference below, then say what you found. Nothing can be paid or sent twice until you do.")}</p>
+    <p className="text-[14px] text-muted-foreground">{t('Reference')} <code className="block select-all break-all text-[15px] text-foreground"><bdi dir="ltr">{row.id}</bdi></code></p>
+    <label className="block"><span className={label}>{t('How you checked')}</span><input className={field} maxLength={300} value={typed.reason} onChange={(e) => setTyped({ ...typed, reason: e.target.value })} data-testid={`pending-reason-${row.id}`} /></label>
+    <label className="block"><span className={label}>{t("The payment company's reference, if it went through")}</span><input className={field} maxLength={80} value={typed.reference} onChange={(e) => setTyped({ ...typed, reference: e.target.value })} data-testid={`pending-ref-${row.id}`} /></label>
+    <div className="flex flex-wrap gap-2">
+      <ConfirmStep label={t('It went through')} busy={busy === row.id} disabled={reason.length < 5 || reference.length < 4} testId={`pending-moved-${row.id}`}
+        question={tf('Record that {amount} went through for {name}?', { amount: row.amount, name: row.name })} yes={t('Yes, it went through')}
+        onYes={async () => { await onSettle(row.id, () => settlePayment(row.kind, row.id, { moved: true, reason, reference }), tf('{amount} for {name} is recorded as paid.', { amount: row.amount, name: row.name })); }} />
+      <ConfirmStep label={t('No money moved')} busy={busy === row.id} disabled={reason.length < 5} testId={`pending-not-moved-${row.id}`}
+        question={tf('Record that no money moved for {name}? It can then be paid or sent again.', { name: row.name })} yes={t('Yes, no money moved')}
+        onYes={async () => { await onSettle(row.id, () => settlePayment(row.kind, row.id, { moved: false, reason }), tf('Recorded: no money moved for {name}.', { name: row.name })); }} />
+    </div>
+  </div>;
 }
 
 /**
@@ -788,24 +877,30 @@ function CopyPayouts({ rows }: { rows: Array<{ id: string; data: { ownerName: st
 function CancelUnpaid({ id, title, busy, onCancel }: { id: string; title: string; busy: boolean; onCancel: () => unknown }) {
   const [asking, setAsking] = useState(false);
   if (!asking) return <button type="button" className={danger} disabled={busy} onClick={() => setAsking(true)} data-testid={`button-cancel-unpaid-${id}`}>{t('Cancel this bill and its ad')}</button>;
-  return <div role="alertdialog" aria-label={t('Cancel this bill and its ad')} className="rounded-lg bg-destructive/10 p-3 text-[14px]">
+  return <div role="alertdialog" aria-label={t('Cancel this bill and its ad')} className="rounded-lg bg-destructive/10 p-3 text-[15px]">
     <p>{tf('Cancel "{title}"?', { title })} {t("The brand pays nothing, the screens are released and the brand is emailed. This can't be undone.")}</p>
     <div className="mt-2 flex flex-wrap gap-2"><button type="button" className={`${button} bg-destructive text-destructive-foreground`} disabled={busy} onClick={() => void onCancel()} data-testid={`button-confirm-cancel-unpaid-${id}`}>{busy ? t('Cancelling…') : t('Yes, cancel it')}</button><button type="button" autoFocus className={quiet} disabled={busy} onClick={() => setAsking(false)}>{t('Keep it')}</button></div>
   </div>;
 }
 
-/** One thing waiting on the team, as a row that opens the page behind it. A zero stays quiet. */
-type Waiting = { id: string; href: string; name: string; value: number | null; tone?: 'bad' | 'warn'; hint?: string };
-function WaitingList({ rows }: { rows: Waiting[] }) {
-  // What needs someone comes first; the order within each half stays the same from day to day.
-  const sorted = [...rows.filter((row) => row.value), ...rows.filter((row) => !row.value)];
-  return <ul className={rowsCard} data-testid="admin-waiting">{sorted.map((row) => <li key={row.id}>
-    <Link href={row.href} className="flex min-h-[52px] items-center gap-3 px-4 py-2 text-[14px] transition-colors hover:bg-muted/50 sm:px-5" data-testid={`admin-shortcut-${row.id}`}>
-      <span className={`min-w-0 flex-1 ${row.value ? 'font-medium' : 'text-muted-foreground'}`}>{row.name}{row.hint && <span className="block text-[13px] font-normal text-muted-foreground">{row.hint}</span>}</span>
-      <span className={`text-[17px] tabular-nums ${!row.value ? 'text-muted-foreground' : `font-semibold ${row.tone === 'bad' ? 'text-destructive' : 'text-amber-600 dark:text-amber-400'}`}`}>{row.value ?? '—'}</span>
-      <ChevronRight size={16} className="shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden />
-    </Link>
-  </li>)}</ul>;
+/** One thing waiting on the team. Each tile opens the page behind it. What has nothing waiting stays one quiet link. */
+type Waiting = { id: string; href: string; name: string; value: number | null; kind: Kind; bad?: boolean; hint?: string };
+function WaitingTiles({ rows }: { rows: Waiting[] }) {
+  // A count not read yet stays in view with a dash: only a real zero counts as nothing waiting.
+  const waiting = rows.filter((row) => row.value !== 0);
+  const none = rows.filter((row) => row.value === 0);
+  return <div className="space-y-3" data-testid="admin-waiting">
+    {waiting.length > 0 && <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">{waiting.map((row) => <li key={row.id} className="min-w-0">
+      <Link href={row.href} className="flex h-full flex-col gap-3 rounded-xl border border-card-border bg-card p-4 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid={`admin-shortcut-${row.id}`}>
+        <span className="flex items-center justify-between gap-2"><Tile kind={row.kind} size={36} /><span className={`text-[28px] font-semibold leading-none tabular-nums ${row.value === null ? 'text-muted-foreground' : row.bad ? 'text-destructive' : ''}`}>{row.value ?? '—'}</span></span>
+        <span className="min-w-0"><span className="block text-[16px] font-semibold leading-[1.35] [overflow-wrap:anywhere]">{row.name}</span>{row.hint && <span className="mt-0.5 block text-[14px] text-muted-foreground [overflow-wrap:anywhere]">{row.hint}</span>}</span>
+      </Link>
+    </li>)}</ul>}
+    {none.length > 0 && <div className="text-[15px]">
+      <p className="text-muted-foreground">{waiting.length ? t('Nothing waiting here:') : t('Nothing is waiting on the team.')}</p>
+      <ul className="flex flex-wrap gap-x-5">{none.map((row) => <li key={row.id}><Link href={row.href} className="inline-flex min-h-[44px] items-center font-medium text-accent hover:underline" data-testid={`admin-shortcut-${row.id}`}>{row.name}</Link></li>)}</ul>
+    </div>}
+  </div>;
 }
 
 const creditedOn = (row: InvoiceRow) => Math.round((row.data.credits ?? []).reduce((sum, c) => sum + c.totalAed, 0) * 100) / 100;
@@ -841,19 +936,15 @@ function CreditNotesPanel() {
   const ready = invoices.data && notes.data;
   return <Section title={t('Money back to brands')} testId="credit-notes">
     <Problem text={invoices.error || notes.error || problem} onRetry={invoices.error || notes.error ? () => Promise.all([invoices.refresh(), notes.refresh()]) : undefined} />
-    {done && <p className="text-[14px] text-emerald-700 dark:text-emerald-400" role="status">{done}</p>}
+    {done && <p className="text-[15px] text-emerald-700 dark:text-emerald-400" role="status">{done}</p>}
     {!ready ? (invoices.error || notes.error ? null : <Loading />) : <>
-      {waiting.length > 0 && <ul className={rowsCard}>{waiting.map(({ row, screenId, pause, screen }) => <li key={`${row.id}-${screenId}`} className="space-y-3 p-4 text-[14px] sm:px-5">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0"><b className="break-words font-semibold">{row.data.brandName}</b> · {row.data.title}<p className="text-[13px] text-muted-foreground">{tf('{screen} paused {date} · {n} unused days · invoice {number}', { screen, date: day(pause.at), n: pause.unusedDays, number: row.data.einvoice?.number ?? '' })}</p></div>
-          <b className="text-[17px] font-semibold tabular-nums">{aed(pause.refundAed, row.data.currency)}</b>
-        </div>
-        <div className="flex flex-wrap"><ConfirmStep label={t('Issue credit note')} busy={busy !== ''} testId={`button-credit-paused-${row.id}-${screenId}`}
+      {waiting.length > 0 && <Rows>{waiting.map(({ row, screenId, pause, screen }) => <Row key={`${row.id}-${screenId}`} lead={<Tile kind={THINGS.refund} />} title={row.data.brandName}
+        line={<>{row.data.title}<span className="block">{tf('{screen} paused {date} · {n} unused days · invoice {number}', { screen, date: day(pause.at), n: pause.unusedDays, number: row.data.einvoice?.number ?? '' })}</span></>} end={<b className={amountClass}>{aed(pause.refundAed, row.data.currency)}</b>}
+        below={<div className="flex flex-wrap"><ConfirmStep label={t('Issue credit note')} busy={busy !== ''} testId={`button-credit-paused-${row.id}-${screenId}`}
           question={tf("Issue a credit note of {amount} to {name}? It's a tax document, so it can't be deleted afterwards.", { amount: aed(pause.refundAed, row.data.currency), name: row.data.brandName })} yes={t('Yes, issue it')}
-          onYes={() => issue(`${row.id}-${screenId}`, row.id, { screenId })} /></div>
-      </li>)}</ul>}
+          onYes={() => issue(`${row.id}-${screenId}`, row.id, { screenId })} /></div>} />)}</Rows>}
       {open.length === 0 ? <p className={quietLine}>{t('No paid invoices with money left to give back.')}</p> : <details className={card} data-testid="credit-other">
-        <summary className="cursor-pointer text-[14px] font-medium">{t('Give back another amount')}</summary>
+        <summary className="cursor-pointer text-[15px] font-medium">{t('Give back another amount')}</summary>
         <div className="space-y-3 pt-4">
           <label className="block"><span className={label}>{t('Paid invoice')}</span>
             <select className={field} value={invoiceId} onChange={(e) => setInvoiceId(e.target.value)} data-testid="select-credit-invoice">
@@ -870,10 +961,8 @@ function CreditNotesPanel() {
             onYes={() => (picked ? issue('other', picked.id, { totalAed: Number(amount), reason }) : undefined)} /></div>
         </div>
       </details>}
-      {notes.data!.length > 0 && <ul className={rowsCard} data-testid="credit-notes-list">{notes.data!.slice(0, 20).map((note) => <li key={note.id} className="flex items-start justify-between gap-4 px-4 py-3 text-[14px] sm:px-5">
-        <div className="min-w-0"><b className="break-words font-medium">{note.data.brandName}</b><p className="break-words text-[13px] text-muted-foreground">{note.data.einvoice?.number} · {tf('For invoice {number}', { number: note.data.credit.invoiceNumber })} · {note.data.credit.reason}</p></div>
-        <b className="shrink-0 whitespace-nowrap font-semibold tabular-nums">{aed(note.data.totalAed, note.data.currency)}</b>
-      </li>)}</ul>}
+      {notes.data!.length > 0 && <Rows testId="credit-notes-list" label={t('Money back to brands')}>{notes.data!.slice(0, 20).map((note) => <Row key={note.id} lead={<Tile kind={THINGS.refund} />} title={note.data.brandName}
+        line={<>{note.data.einvoice?.number} · {tf('For invoice {number}', { number: note.data.credit.invoiceNumber })}<span className="block">{note.data.credit.reason}</span></>} end={<b className={amountClass}>{aed(note.data.totalAed, note.data.currency)}</b>} />)}</Rows>}
     </>}
   </Section>;
 }
@@ -927,14 +1016,14 @@ function CommissionPanel({ organizations, onSaved, prefill }: { organizations: A
     if (await run('deal', 'deal', () => saveCommissionDeal(picked.id, { kind: picked.kind, percent: Number(deal.percent), name: picked.name, note: deal.note.trim() }), tf('{name} now has its own rate.', { name: picked.name })))
       setDeal({ organizationId: '', percent: '', note: '' });
   };
-  const said = (part: 'rates' | 'deal') => (answer?.part !== part ? null : answer.problem ? <Problem text={answer.problem} /> : <p role="status" className="text-[14px] text-emerald-600 dark:text-emerald-400">{answer.done}</p>);
+  const said = (part: 'rates' | 'deal') => (answer?.part !== part ? null : answer.problem ? <Problem text={answer.problem} /> : <p role="status" className="text-[15px] text-emerald-600 dark:text-emerald-400">{answer.done}</p>);
 
   if (!current) return settings.error ? <Problem text={settings.error} onRetry={settings.refresh} /> : <Loading />;
   const both = current.brandPercent + current.ownerPercent;
   return <div className="space-y-6 sm:space-y-8" data-testid="commission-panel">
     <Section title={t('Standard rates')} hint={t('Each booking keeps the rates it was made with.')}>
       {!canChange ? <div className={card} data-testid="commission-read-only">
-        <dl className="grid grid-cols-1 gap-4 text-[14px] sm:grid-cols-2">
+        <dl className="grid grid-cols-1 gap-4 text-[16px] sm:grid-cols-2">
           <div><dt className="text-[13px] text-muted-foreground">{t('From screen owners (% of their earnings)')}</dt><dd className="mt-0.5 text-[17px] font-semibold" data-testid="read-owner-percent">{percentText(current.ownerPercent / 100)}</dd></div>
           <div><dt className="text-[13px] text-muted-foreground">{t('From brands (% added to their bill)')}</dt><dd className="mt-0.5 text-[17px] font-semibold" data-testid="read-brand-percent">{percentText(current.brandPercent / 100)}</dd></div>
           <div className="sm:col-span-2"><dt className="text-[13px] text-muted-foreground">{t("Government share (% of ORKIVA's fees)")}</dt>
@@ -959,17 +1048,14 @@ function CommissionPanel({ organizations, onSaved, prefill }: { organizations: A
           {current.updatedBy && <span className="text-[13px] text-muted-foreground">{tf('Last changed by {name}, {when}', { name: current.updatedBy.name, when: when(current.updatedBy.at) })}</span>}
         </div>
       </form>}
-      <details className="text-[14px]"><summary className="cursor-pointer font-medium text-muted-foreground">{t('An example at these rates')}</summary>
+      <details className="text-[15px]"><summary className="cursor-pointer font-medium text-muted-foreground">{t('An example at these rates')}</summary>
         <p className="mt-1 max-w-2xl leading-6 text-muted-foreground">{tf('Example at these rates: a brand books AED 1,000 of screen time. The brand pays {brandPays} with VAT, the owner earns {ownerEarns}, the UAE regulator gets {regulatorGets}, and ORKIVA keeps {orkivaKeeps} before VAT.', { brandPays: aed(1000 * (1 + current.brandPercent / 100) * 1.05), ownerEarns: aed(1000 * (1 - current.ownerPercent / 100)), regulatorGets: aed(1000 * both / 100 * (gov.AE ?? 0) / 100), orkivaKeeps: aed(1000 * both / 100 * (1 - (gov.AE ?? 0) / 100)) })}</p>
       </details>
     </Section>
 
     <Section title={t('Companies with their own rate')}>
-      {current.deals.length === 0 ? <p className={quietLine}>{t('None yet. Everyone pays the rates above.')}</p> : <ul className={rowsCard}>{current.deals.map((d) => <li key={`${d.kind}-${d.organizationId}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-[14px] sm:px-5">
-        <div className="min-w-0 flex-1 basis-[160px]"><b className="break-words font-semibold">{d.name}</b><p className="text-[13px] text-muted-foreground">{d.kind === 'owner' ? t('Screen owner') : t('Brand')}{d.note ? ` · ${d.note}` : ''}</p></div>
-        <b className="text-[17px] font-semibold tabular-nums">{d.percent}%</b>
-        {canChange && <ConfirmStep label={t('Use standard rate')} question={tf('Put {name} back on the standard rate? New bookings use it from now on.', { name: d.name })} yes={t('Yes, change it')} busy={busy === d.organizationId} onYes={() => run('deal', d.organizationId, () => removeCommissionDeal(d.kind, d.organizationId), tf('{name} is back on the standard rate.', { name: d.name }))} testId={`deal-remove-${d.organizationId}`} />}
-      </li>)}</ul>}
+      {current.deals.length === 0 ? <p className={quietLine}>{t('None yet. Everyone pays the rates above.')}</p> : <Rows>{current.deals.map((d) => <Row key={`${d.kind}-${d.organizationId}`} lead={<Tile kind={d.kind === 'owner' ? THINGS.screen : THINGS.company} />} title={d.name} line={`${d.kind === 'owner' ? t('Screen owner') : t('Brand')}${d.note ? ` · ${d.note}` : ''}`} end={<b className={amountClass}>{d.percent}%</b>}
+        below={canChange ? <div className="flex flex-wrap"><ConfirmStep label={t('Use standard rate')} question={tf('Put {name} back on the standard rate? New bookings use it from now on.', { name: d.name })} yes={t('Yes, change it')} busy={busy === d.organizationId} onYes={() => run('deal', d.organizationId, () => removeCommissionDeal(d.kind, d.organizationId), tf('{name} is back on the standard rate.', { name: d.name }))} testId={`deal-remove-${d.organizationId}`} /></div> : undefined} />)}</Rows>}
       {canChange && <form id="commission-deal-form" className={`${card} scroll-mt-24 space-y-4`} onSubmit={saveDeal}>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[2fr_minmax(10rem,1fr)_2fr]">
           <label className="min-w-0"><span className={label}>{t('Company')}</span><select className={field} value={deal.organizationId} onChange={(e) => setDeal({ ...deal, organizationId: e.target.value })} data-testid="select-deal-company">

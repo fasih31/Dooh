@@ -6,7 +6,8 @@ import {
   aed, countryName, creditNoteQrUrl, creditNoteXmlUrl, einvoiceQrUrl, einvoiceXmlUrl, invoiceNumber, percentText, saveBlob, vatLabel, when,
   type CreditNote, type EInvoiceStamp, type InvoiceRow, type Stored,
 } from '@/lib/market-client';
-import { primary, Problem, quiet } from '@/components/app-ui';
+import { Problem, quiet } from '@/components/app-ui';
+import { mainButton } from '@/components/rows';
 import { GetHelpLink } from '@/components/get-help';
 import { SidePanel } from '@/components/side-panel';
 import { countText } from '@/lib/site-count';
@@ -75,7 +76,7 @@ function EInvoice({ id, stamp, credit }: { id: string; stamp?: EInvoiceStamp; cr
 
 /** The internal id, folded away: support asks for it, people read the invoice number. */
 export function InvoiceReference({ id }: { id: string }) {
-  return <details className="text-[14px] text-muted-foreground" data-testid={`invoice-reference-${id}`}>
+  return <details className="text-[15px] text-muted-foreground" data-testid={`invoice-reference-${id}`}>
     <summary className="cursor-pointer py-[11px] leading-[22px] sm:py-1">{t('Reference for support')}</summary>
     <code className="block select-all break-all pb-1 text-[13px]"><bdi dir="ltr">{id}</bdi></code>
   </details>;
@@ -92,21 +93,21 @@ function sums(row: InvoiceRow): Array<[string, string]> {
 
 function Lines({ row }: { row: InvoiceRow }) {
   const money = row.data.currency;
-  return <table className="w-full text-[14px]"><thead className="sr-only"><tr><th scope="col">{t('Screen')}</th><th scope="col">{t('Amount')}</th></tr></thead><tbody>
-    {row.data.lines.map((line) => <tr key={line.screenId} className="border-b border-border"><td className="py-3 pe-4">{placeName(line.screenName, line.screenNameAr)}<span className="block text-[13px] text-muted-foreground">{placeName(line.area, line.areaAr)} · {countText(line.days, 'day')} × {aed(line.dailyAed, money)}</span></td><td className="whitespace-nowrap py-3 text-end align-top tabular-nums">{aed(line.amountAed, money)}</td></tr>)}
+  return <table className="w-full text-[16px]"><thead className="sr-only"><tr><th scope="col">{t('Screen')}</th><th scope="col">{t('Amount')}</th></tr></thead><tbody>
+    {row.data.lines.map((line) => <tr key={line.screenId} className="border-b border-border"><td className="py-3 pe-4">{placeName(line.screenName, line.screenNameAr)}<span className="block text-[14px] text-muted-foreground">{placeName(line.area, line.areaAr)} · {countText(line.days, 'day')} × {aed(line.dailyAed, money)}</span></td><td className="whitespace-nowrap py-3 text-end align-top tabular-nums">{aed(line.amountAed, money)}</td></tr>)}
     {sums(row).map(([name, amount]) => <tr key={name}><td className="pt-3 pe-4 text-muted-foreground">{name}</td><td className="whitespace-nowrap pt-3 text-end tabular-nums">{amount}</td></tr>)}
-    <tr><td className="pt-3 pe-4 font-semibold">{t('Total')}</td><td className="whitespace-nowrap pt-3 text-end text-[17px] font-semibold tabular-nums">{aed(row.data.totalAed, money)}</td></tr>
+    <tr><td className="pt-3 pe-4 font-semibold">{t('Total')}</td><td className="whitespace-nowrap pt-3 text-end text-[18px] font-semibold tabular-nums">{aed(row.data.totalAed, money)}</td></tr>
   </tbody></table>;
 }
 
 /** How to pay this bill by bank transfer. */
 export function BankTransfer({ row, bank, payOnline }: { row: InvoiceRow; bank: string[] | null; payOnline: boolean }) {
-  return <div className="rounded-lg bg-muted/50 p-4 text-[14px]" data-testid={`bank-details-${row.id}`}>
+  return <div className="rounded-lg bg-muted/50 p-4 text-[15px]" data-testid={`bank-details-${row.id}`}>
     <p>{payOnline ? t('You can also pay by bank transfer.') : t('Pay this bill by bank transfer.')} {t('The ORKIVA team marks it paid when the money arrives.')}</p>
     {bank ? <>
       <p className="mt-2 select-text whitespace-pre-line break-words font-medium"><bdi dir="ltr" className="whitespace-pre-line" data-no-translate>{bank.join('\n')}</bdi></p>
       <p className="mt-2 text-muted-foreground">{tf('Write {number} as the transfer reference.', { number: invoiceNumber(row) })}</p>
-    </> : <p className="mt-1 text-muted-foreground">{t("We'll send you the bank details. Ask from Help if you don't have them yet.")} <Link href="/help" className="inline-flex min-h-[44px] items-center font-semibold text-primary sm:min-h-0">{t('Open Help')}</Link></p>}
+    </> : <p className="mt-1 text-muted-foreground">{t("We'll send you the bank details. Ask from Help if you don't have them yet.")} <Link href="/help" className="inline-flex min-h-[44px] items-center font-semibold text-accent sm:min-h-0">{t('Open Help')}</Link></p>}
   </div>;
 }
 
@@ -115,7 +116,7 @@ export type PayResult = { id: string; problem?: string; paid?: boolean };
 export function PayAnswer({ row, result }: { row: InvoiceRow; result: PayResult | null }) {
   if (result?.id !== row.id) return null;
   if (result.problem) return <div className="space-y-1" data-testid={`pay-problem-${row.id}`}><Problem text={`${t("The payment didn't go through.")} ${t(result.problem)}`} /><GetHelpLink topic="payment" refId={row.id} /></div>;
-  return <p role="status" className="rounded-lg bg-emerald-500/10 px-4 py-3 text-[14px] font-medium text-emerald-800 dark:text-emerald-300" data-testid={`pay-done-${row.id}`}>{!result.paid ? t('Your payment is being confirmed. This bill changes to paid when it arrives.') : Date.parse(row.data.from) > Date.now() ? tf('Paid. Your ad plays from {date}.', { date: billDay(row.data.from) }) : t('Paid. Your ad can play now.')}</p>;
+  return <p role="status" className="rounded-lg bg-emerald-500/10 px-4 py-3 text-[15px] font-medium text-emerald-800 dark:text-emerald-300" data-testid={`pay-done-${row.id}`}>{!result.paid ? t('Your payment is being confirmed. This bill changes to paid when it arrives.') : Date.parse(row.data.from) > Date.now() ? tf('Paid. Your ad plays from {date}.', { date: billDay(row.data.from) }) : t('Paid. Your ad can play now.')}</p>;
 }
 
 /** The full bill, beside the list. */
@@ -127,27 +128,27 @@ export function BillPanel({ row, credits, bank, payOnline, paying, result, onPay
   const d = row.data;
   const canPay = row.status === 'due' && payOnline;
   return <SidePanel testId="bill-panel" title={d.title} subtitle={<span data-testid={`invoice-number-${row.id}`}>{billName(row)}</span>} onClose={onClose}
-    footer={<div className="flex flex-wrap gap-2">
-      {canPay && <button type="button" className={primary} disabled={paying} onClick={onPay} data-testid={`bill-pay-${row.id}`}>{paying ? t('Paying…') : tf('Pay {amount} now', { amount: aed(d.totalAed, d.currency) })}</button>}
+    footer={<div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+      {canPay && <button type="button" className={mainButton} disabled={paying} onClick={onPay} data-testid={`bill-pay-${row.id}`}>{paying ? t('Paying…') : tf('Pay {amount} now', { amount: aed(d.totalAed, d.currency) })}</button>}
       <button type="button" className={quiet} onClick={() => window.print()} data-testid="button-print-bill"><Printer size={15} aria-hidden />{t('Print or save as PDF')}</button>
     </div>}>
     <div className="space-y-6">
       <PayAnswer row={row} result={result} />
       <div>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3 text-[14px]"><span className="text-muted-foreground">{billDates(row)}</span><InvoiceState row={row} /></div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3 text-[15px]"><span className="text-muted-foreground">{billDates(row)}</span><InvoiceState row={row} /></div>
         <Lines row={row} />
       </div>
-      {row.status === 'pending' && <p className="rounded-lg bg-amber-500/10 p-4 text-[14px]" role="status" data-testid={`bill-pending-${row.id}`}>{t("The payment company hasn't told us yet whether this payment went through. Please don't pay again: the ORKIVA team is checking, and this page will show the answer.")}</p>}
-      {d.replacedBy && <p className="text-[14px] text-muted-foreground" data-testid={`bill-replaced-${row.id}`}>{tf('Replaced by {number}, for the days that are left. Pay that one.', { number: d.replacedBy.number })}</p>}
-      {d.replaces && <p className="text-[14px] text-muted-foreground" data-testid={`bill-replaces-${row.id}`}>{tf('Takes the place of {number}. You pay only for the days that are left.', { number: d.replaces.number })}</p>}
+      {row.status === 'pending' && <p className="rounded-lg bg-amber-500/10 p-4 text-[15px]" role="status" data-testid={`bill-pending-${row.id}`}>{t("The payment company hasn't told us yet whether this payment went through. Please don't pay again: the ORKIVA team is checking, and this page will show the answer.")}</p>}
+      {d.replacedBy && <p className="text-[15px] text-muted-foreground" data-testid={`bill-replaced-${row.id}`}>{tf('Replaced by {number}, for the days that are left. Pay that one.', { number: d.replacedBy.number })}</p>}
+      {d.replaces && <p className="text-[15px] text-muted-foreground" data-testid={`bill-replaces-${row.id}`}>{tf('Takes the place of {number}. You pay only for the days that are left.', { number: d.replaces.number })}</p>}
       {row.status === 'due' && (!payOnline || bank) && <BankTransfer row={row} bank={bank} payOnline={payOnline} />}
-      {credits.map((note) => <div key={note.id} className="rounded-lg bg-emerald-500/10 p-4 text-[14px]" data-testid={`credit-note-${note.id}`}>
+      {credits.map((note) => <div key={note.id} className="rounded-lg bg-emerald-500/10 p-4 text-[15px]" data-testid={`credit-note-${note.id}`}>
         <div className="flex flex-wrap items-baseline justify-between gap-2"><b>{tf('{amount} back to you', { amount: aed(note.data.totalAed, note.data.currency) })}</b><span className="text-muted-foreground">{billDay(note.data.issuedAt)}</span></div>
         <p className="text-muted-foreground">{note.data.credit.reason}</p>
         {note.data.einvoice && <details className="mt-1"><summary className="cursor-pointer text-muted-foreground">{t('Credit note')} {note.data.einvoice.number}</summary><div className="pt-2"><EInvoice id={note.id} stamp={note.data.einvoice} credit /></div></details>}
       </div>)}
       {children}
-      <details className="border-t border-border pt-4 text-[14px]" data-testid={`bill-details-${row.id}`}>
+      <details className="border-t border-border pt-4 text-[15px]" data-testid={`bill-details-${row.id}`}>
         <summary className="cursor-pointer font-medium">{t('Details')}</summary>
         <div className="space-y-4 pt-3">
           {d.buyerVatNumber && <p className="text-muted-foreground" data-testid={`invoice-buyer-${row.id}`}>{tf('Billed to {name} · VAT number {vat}', { name: d.buyerLegalName ?? d.brandName, vat: d.buyerVatNumber })}</p>}
