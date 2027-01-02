@@ -298,7 +298,7 @@ html.dark .sfl-toggle, .pg-site.is-dark .sfl-toggle { background: #f2f1ee; color
 /* Only where there is a real pointer: on a phone a tap would leave the ring stuck on whatever day sits under the finger. */
 @media (hover: hover) { .drp-day:hover:not(:disabled):not(.is-picked) { box-shadow: inset 0 0 0 1.5px var(--sf-ink); } }
 .drp-day.is-today:not(.is-picked) { box-shadow: inset 0 0 0 1.5px var(--sf-line); font-weight: 700; }
-.drp-day.is-picked { background: var(--sf-pick); color: #fff; font-weight: 700; }
+.drp-day.is-picked { background: var(--sf-pick); color: var(--sf-on-accent); font-weight: 700; }
 .drp-day:disabled { color: color-mix(in srgb, var(--sf-muted) 50%, transparent); font-weight: 400; cursor: not-allowed; }
 /* Free days: struck and hatched when no screen in the list has a free slot, a dot when only a few do. */
 .drp-day { position: relative; display: inline-grid; place-items: center; }
@@ -309,7 +309,7 @@ html.dark .sfl-toggle, .pg-site.is-dark .sfl-toggle { background: #f2f1ee; color
 .drp-day.is-full .drp-num { text-decoration: line-through; text-decoration-thickness: 1.5px; }
 .drp-dot { position: absolute; bottom: 5px; inset-inline-start: calc(50% - 2.5px); width: 5px; height: 5px; border-radius: 999px; background: #d97706; }
 .dark .drp-dot, .pg-site.is-dark .drp-dot { background: #fbbf24; }
-.drp-day.is-picked .drp-dot { background: #fff; }
+.drp-day.is-picked .drp-dot { background: currentColor; }
 .drp-legend { display: grid; gap: 6px; }
 .drp-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; margin: 0; font-size: 14px; line-height: 1.4; color: var(--sf-ink); }
 .drp-key { display: inline-flex; align-items: center; gap: 8px; }
@@ -382,7 +382,7 @@ html.dark body > .sfl-float, .pg-site.is-dark > .sfl-float { background: #f2f1ee
 }
 .sfc-pin:focus-visible { outline: 2px solid var(--sf-ring); outline-offset: 2px; }
 .sfc-tick { position: absolute; inset-inline-end: 6px; top: 6px; z-index: 1; display: grid; width: 28px; height: 28px; place-items: center; border: 2px solid #fff; border-radius: 999px; background: rgb(0 0 0 / .35); color: #fff; }
-.sfc.is-picked .sfc-tick { background: var(--sf-pick); }
+.sfc.is-picked .sfc-tick { background: var(--sf-pick); color: var(--sf-on-accent); }
 @media (min-width: 640px) {
   .sfc { grid-template-columns: 168px minmax(0, 1fr); gap: 16px; padding: 12px; }
   .sfc-media { width: 168px; min-height: 120px; }

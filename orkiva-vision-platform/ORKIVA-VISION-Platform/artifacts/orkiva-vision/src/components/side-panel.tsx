@@ -84,7 +84,7 @@ export function SidePanel({ title, subtitle, unsaved, onClose, top, footer, chil
       // Some browsers close on a second Esc without asking: open it again, so the question is still asked.
       onClose={(event) => { if (event.target !== event.currentTarget || gone.current) return; if (warn.current) event.currentTarget.showModal(); close(); }}
       onClick={(event) => { if (event.target === event.currentTarget) close(); }}
-      className="my-0 me-0 ms-auto h-dvh max-h-none w-full max-w-none flex-col bg-card p-0 text-foreground shadow-2xl backdrop:bg-black/45 open:flex sm:max-w-[620px] sm:border-s sm:border-border motion-safe:open:animate-in motion-safe:open:fade-in motion-safe:open:duration-150">
+      className="my-0 me-0 ms-auto h-dvh max-h-none w-full max-w-none flex-col overflow-hidden bg-card p-0 text-foreground shadow-2xl backdrop:bg-black/45 open:flex sm:max-w-[620px] sm:border-s sm:border-border motion-safe:open:animate-in motion-safe:open:fade-in motion-safe:open:duration-150">
       <header className="shrink-0 border-b border-border px-4 pt-[max(12px,env(safe-area-inset-top))] sm:px-6">
         <div className="flex items-start justify-between gap-3 pb-3">
           <div className="min-w-0 pt-2">
@@ -95,7 +95,8 @@ export function SidePanel({ title, subtitle, unsaved, onClose, top, footer, chil
         </div>
         {top}
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-6">{children}</div>
+      {/* Relative, so the unseen boxes behind our own ticks and file buttons scroll with it and never add a second scroll bar. */}
+      <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-6">{children}</div>
       {asking
         ? <div role="alertdialog" aria-labelledby={`${uid}-ask`} className="shrink-0 border-t border-border bg-amber-500/10 px-4 pt-4 pb-[max(16px,env(safe-area-inset-bottom))] sm:px-6" data-testid={`${testId}-unsaved`}>
           <p id={`${uid}-ask`} className="text-[14px] font-medium leading-6">{unsaved}</p>

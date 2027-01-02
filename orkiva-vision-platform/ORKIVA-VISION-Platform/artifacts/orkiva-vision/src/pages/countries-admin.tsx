@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
-import { ChevronLeft, Globe2, Loader2, MapPin, Plus, SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, ChevronLeft, Globe2, Loader2, MapPin, Plus, SlidersHorizontal } from 'lucide-react';
 import { Empty, MainAction, mainButton, Row, Rows, SearchBox, Sheet, Tile } from '@/components/rows';
 import { THINGS, type Kind } from '@/lib/kinds';
 import {
@@ -495,8 +495,8 @@ function CityForm({ city, onSubmit, onCancel, testId }: { city?: AdminCity; onSu
       <Field name={t('Name in English')}><input className={field} dir="ltr" lang="en" maxLength={80} value={f.nameEn} onChange={(e) => set({ nameEn: e.target.value })} data-testid={`${testId}-en`} /></Field>
       <Field name={t('Name in Arabic')}><input className={field} dir="rtl" lang="ar" maxLength={80} value={f.nameAr} onChange={(e) => set({ nameAr: e.target.value })} data-testid={`${testId}-ar`} /></Field>
     </div>
-    <details className="rounded-lg bg-muted/40 px-3 py-1">
-      <summary className="flex min-h-[44px] cursor-pointer items-center text-[15px] font-medium">{t('Map centre and other names (optional)')}</summary>
+    <details className="group rounded-lg bg-muted/40 px-3 py-1">
+      <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 text-[15px] font-medium [&::-webkit-details-marker]:hidden">{t('Map centre and other names (optional)')}<ChevronDown size={18} className="shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden /></summary>
       <div className="mt-3 grid gap-4 sm:grid-cols-3">
         <Field name={t('Latitude')}><input className={field} dir="ltr" inputMode="decimal" value={f.latitude} onChange={(e) => set({ latitude: e.target.value })} /></Field>
         <Field name={t('Longitude')}><input className={field} dir="ltr" inputMode="decimal" value={f.longitude} onChange={(e) => set({ longitude: e.target.value })} /></Field>

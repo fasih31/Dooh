@@ -139,11 +139,9 @@
 .ox-media-play:hover { transform: translate(-50%, -50%) scale(1.06); }
 .ox-media-play.is-small { padding: 7px; }
 .ox-media-play:focus-visible, .ox-media-arrow:focus-visible, .ox-media-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-.ox-media-arrow { position: absolute; top: 50%; z-index: 2; display: grid; place-items: center; width: 30px; height: 30px; transform: translateY(-50%); border: 0; border-radius: 99px; background: rgb(17 17 17 / .5); color: #fff; cursor: pointer; opacity: 0; transition: opacity .2s; }
-.ox-media-arrow.is-left { left: 10px; }
-.ox-media-arrow.is-right { right: 10px; }
-.ox-media-arrow:focus-visible { opacity: 1; }
-@media (hover: none) { .ox-media-arrow { opacity: 1; } }
+.ox-media-arrow { position: absolute; top: 50%; z-index: 2; display: grid; place-items: center; width: 30px; height: 30px; transform: translateY(-50%); border: 0; border-radius: 99px; background: rgb(17 17 17 / .5); color: #fff; cursor: pointer; }
+.ox-media-arrow.is-left { inset-inline-start: 10px; }
+.ox-media-arrow.is-right { inset-inline-end: 10px; }
 .ox-media-dots { position: absolute; right: 12px; bottom: 16px; z-index: 2; display: flex; gap: 4px; }
 .ox-media-dots i { width: 6px; height: 6px; border-radius: 99px; background: rgb(255 255 255 / .5); }
 .ox-media-dots i.is-on { background: #fff; }

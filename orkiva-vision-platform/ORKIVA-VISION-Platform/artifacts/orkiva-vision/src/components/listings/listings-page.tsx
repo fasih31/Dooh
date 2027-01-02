@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { aed, currencyOf, getBrandRules, listListings, saveBrandRules, type BrandRulesView, type ListingRow, type TopicId } from '@/lib/market-client';
 import { card, field, label, Loading, Page, primary, Problem, quiet, Section, useLoad } from '@/components/app-ui';
 import { PageHelp } from '@/components/page-help';
@@ -123,10 +124,13 @@ function BrandSafety() {
   };
   if (!loaded.data) return loaded.error ? <Problem text={loaded.error} onRetry={loaded.refresh} /> : null;
   const count = topics.length + (words.trim() ? words.split(/[\n,]+/).filter((w) => w.trim()).length : 0);
-  return <details className={card} data-testid="brand-safety">
-    <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2">
-      <span className="text-[16px] font-semibold">{t("What your screens won't show")}</span>
-      <span className="text-[15px] text-muted-foreground">{count ? tf('Rules: {n}', { n: count }) : t('No rules yet')}{protectKids ? t(' · kids areas protected') : ''}</span>
+  return <details className={`group ${card}`} data-testid="brand-safety">
+    <summary className="flex cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
+      <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+        <span className="text-[16px] font-semibold">{t("What your screens won't show")}</span>
+        <span className="text-[15px] text-muted-foreground">{count ? tf('Rules: {n}', { n: count }) : t('No rules yet')}{protectKids ? t(' · kids areas protected') : ''}</span>
+      </span>
+      <ChevronDown size={18} className="shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
     </summary>
     <form className="mt-4 space-y-4" onSubmit={(event) => void save(event)}>
       <p className="text-[15px] text-muted-foreground">{t('These apply to all your screens.')}</p>

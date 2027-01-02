@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { card, h2Class } from '@/components/app-ui';
 import { flatOnPhone, grams, kg, kwh, listSep, pct, sourceText } from '@/components/booking/words';
 import { aed, views, type Forecast } from '@/lib/market-client';
@@ -40,7 +41,7 @@ export function ForecastPanel({ outlook }: { outlook: Forecast }) {
       <div className="text-end text-[15px] text-muted-foreground max-sm:w-full max-sm:text-start" data-testid="forecast-range">{tf('Likely {low} to {high}', { low: views(v.low), high: views(v.high) })}{(outlook.cpmAllInAed ?? outlook.cpmAed) !== null ? <><br />{tf('{amount} per 1000 views, all in', { amount: aed((outlook.cpmAllInAed ?? outlook.cpmAed)!, outlook.currency) })}</> : null}</div>
     </div>
     <details className="group text-[15px]" data-testid="forecast-details">
-    <summary className="flex min-h-[44px] cursor-pointer items-center font-semibold">{t('See how this is worked out')}</summary>
+    <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-2 font-semibold [&::-webkit-details-marker]:hidden">{t('See how this is worked out')}<ChevronDown size={18} className="shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden /></summary>
     <div className="space-y-3 pt-1">
     <p className="text-[14px] text-muted-foreground" data-testid="forecast-estimate-note">{t('Estimates, not measured. ORKIVA does not count the people who see a screen: these figures come from the type of venue and its usual busy hours, or from the owner.')}</p>
     {v.ifNoMoreBook > v.expected && <p className="text-[14px] text-emerald-600 dark:text-emerald-400" data-testid="forecast-upside">{tf('Up to {n} if no other brand books the free slots.', { n: views(v.ifNoMoreBook) })}</p>}
